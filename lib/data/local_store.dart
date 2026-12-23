@@ -25,6 +25,7 @@ class AppSettings {
     this.columnWidths = const {},
     this.columnOrder = const {},
     this.detailColumnWidths = const {},
+    this.visibleColumnsByTable = const {},
     this.compactRows = false,
     this.detailsWidthFraction = 0.5,
     this.filterSidebarFraction = 0.14,
@@ -53,6 +54,10 @@ class AppSettings {
   /// Resized column widths for the details tables, keyed by table id then
   /// column id. Transfer widths live in [columnWidths].
   final Map<String, Map<String, double>> detailColumnWidths;
+
+  /// Explicit visible column ids per table id (trackers, peers). Missing or
+  /// empty entries fall back to each table's automatic default visibility.
+  final Map<String, Set<String>> visibleColumnsByTable;
   final bool compactRows;
 
   /// Width of the torrent details overlay as a fraction of the Transfers page
@@ -84,6 +89,7 @@ class AppSettings {
     Map<String, double>? columnWidths,
     Map<String, List<String>>? columnOrder,
     Map<String, Map<String, double>>? detailColumnWidths,
+    Map<String, Set<String>>? visibleColumnsByTable,
     bool? compactRows,
     double? detailsWidthFraction,
     double? filterSidebarFraction,
@@ -106,6 +112,7 @@ class AppSettings {
       columnWidths: columnWidths ?? this.columnWidths,
       columnOrder: columnOrder ?? this.columnOrder,
       detailColumnWidths: detailColumnWidths ?? this.detailColumnWidths,
+      visibleColumnsByTable: visibleColumnsByTable ?? this.visibleColumnsByTable,
       compactRows: compactRows ?? this.compactRows,
       detailsWidthFraction: detailsWidthFraction ?? this.detailsWidthFraction,
       filterSidebarFraction: filterSidebarFraction ?? this.filterSidebarFraction,
@@ -130,6 +137,7 @@ class AppSettings {
         'columnWidths': columnWidths,
         'columnOrder': columnOrder,
         'detailColumnWidths': detailColumnWidths,
+        'visibleColumnsByTable': {for (final e in visibleColumnsByTable.entries) e.key: e.value.toList()},
         'compactRows': compactRows,
         'detailsWidthFraction': detailsWidthFraction,
         'filterSidebarFraction': filterSidebarFraction,
@@ -155,6 +163,7 @@ class AppSettings {
       columnWidths: (json['columnWidths'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as num).toDouble())) ?? const {},
       columnOrder: (json['columnOrder'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as List).map((e) => e.toString()).toList())) ?? const {},
       detailColumnWidths: (json['detailColumnWidths'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as Map).map((ck, cv) => MapEntry(ck.toString(), (cv as num).toDouble())))) ?? const {},
+      visibleColumnsByTable: (json['visibleColumnsByTable'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as List).map((e) => e.toString()).toSet())) ?? const {},
       compactRows: json['compactRows'] as bool? ?? defaults.compactRows,
       detailsWidthFraction: ((json['detailsWidthFraction'] as num?)?.toDouble() ?? defaults.detailsWidthFraction).clamp(0.3, 0.8).toDouble(),
       filterSidebarFraction: ((json['filterSidebarFraction'] as num?)?.toDouble() ?? defaults.filterSidebarFraction).clamp(0.12, 0.32).toDouble(),

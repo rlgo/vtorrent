@@ -29,6 +29,7 @@ class FakeQbtServer {
   final List<_FakeTorrent> _torrents = [];
   final Map<String, dynamic> _prefs = {};
   final Map<String, Map<String, dynamic>> _fileOverrides = {};
+  final Map<String, Map<String, String>> _fileRenames = {};
   bool _altEnabled = false;
   bool _sessionRunning = true;
   int _dlLimit = 0;
@@ -49,6 +50,7 @@ class FakeQbtServer {
   final List<Map<String, dynamic>> _mainLog = [];
   final List<Map<String, dynamic>> _peerLog = [];
   final Map<String, Map<String, dynamic>> _peers = {};
+  final Map<String, List<String>> _webSeeds = {};
 
   Future<int> start() async {
     _seed();
@@ -146,7 +148,7 @@ class FakeQbtServer {
       case '/torrents/trackers':
         return _json(_trackersFor(query['hash'] ?? ''));
       case '/torrents/webseeds':
-        return _json(<String>[]);
+        return _json(_webSeeds[query['hash']] ?? const <String>[]);
       case '/torrents/pieceStates':
         return _json(_pieceStates(_find(query['hash'] ?? '')));
       case '/torrents/pieceAvailability':
@@ -158,6 +160,14 @@ class FakeQbtServer {
       case '/torrents/export':
         final t = _find(query['hash'] ?? '');
         return shelf.Response.ok(utf8.encode('d8:announce20:http://fake.tracker4:infod4:name${t?.name.length ?? 0}:${t?.name ?? ''}ee'), headers: {'content-type': 'application/x-bittorrent'});
+      case '/torrents/downloadFile':
+        final hash = query['hash'] ?? '';
+        final file = query['file'] ?? '';
+        final t = _find(hash);
+        final exists = t != null && _filesFor(hash).any((f) => (f['name'] ?? '').toString() == file);
+        if (!exists) return shelf.Response.notFound('File not found');
+        final bytes = List<int>.generate(256 * 1024, (i) => i & 0xff);
+        return shelf.Response.ok(bytes, headers: {'content-type': 'application/octet-stream', 'content-length': '${bytes.length}'});
       case '/log/main':
         final last = int.tryParse(query['last_known_id'] ?? '-1') ?? -1;
         _logTick++;
@@ -405,10 +415,28 @@ class FakeQbtServer {
         }
         return _empty();
       case '/torrents/addPeers':
-      case '/torrents/addWebSeeds':
-      case '/torrents/removeWebSeeds':
+        return _empty();
       case '/torrents/renameFile':
       case '/torrents/renameFolder':
+        final hash = params['hash'] ?? '';
+        final oldPath = params['oldPath'] ?? '';
+        final newPath = params['newPath'] ?? '';
+        if (hash.isNotEmpty && oldPath.isNotEmpty && newPath.isNotEmpty) {
+          _fileRenames.putIfAbsent(hash, () => {})[oldPath] = newPath;
+        }
+        return _empty();
+      case '/torrents/addWebSeeds':
+        final hash = params['hash'] ?? '';
+        final urls = (params['urls'] ?? '').split(RegExp(r'[\r\n]+')).map((e) => e.trim()).where((e) => e.isNotEmpty);
+        final list = _webSeeds.putIfAbsent(hash, () => []);
+        for (final url in urls) {
+          if (!list.contains(url)) list.add(url);
+        }
+        return _empty();
+      case '/torrents/removeWebSeeds':
+        final hash = params['hash'] ?? '';
+        final urls = (params['urls'] ?? '').split(RegExp(r'[\r\n]+')).map((e) => e.trim()).toSet();
+        _webSeeds[hash]?.removeWhere(urls.contains);
         return _empty();
       case '/torrents/createCategory':
         _categoriesMap[params['category'] ?? ''] = {
@@ -1153,6 +1181,23 @@ class FakeQbtServer {
       names.add(t.name);
     } else {
       names.addAll(['${t.name}/video.mkv', '${t.name}/audio.flac', '${t.name}/subtitles/en.srt', '${t.name}/release.nfo', '${t.name}/sample.mkv']);
+    }
+    final renames = _fileRenames[hash] ?? const <String, String>{};
+    if (renames.isNotEmpty) {
+      for (var i = 0; i < names.length; i++) {
+        var current = names[i];
+        for (final entry in renames.entries) {
+          if (current == entry.key) {
+            current = entry.value;
+            break;
+          }
+          if (current.startsWith('${entry.key}/')) {
+            current = '${entry.value}/${current.substring(entry.key.length + 1)}';
+            break;
+          }
+        }
+        names[i] = current;
+      }
     }
     final files = <Map<String, dynamic>>[];
     final each = t.size ~/ names.length;

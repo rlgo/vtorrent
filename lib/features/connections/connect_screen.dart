@@ -8,6 +8,7 @@ import '../../data/qbt_client.dart';
 import '../../models/profile.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/logo.dart';
 
 class ConnectScreen extends ConsumerStatefulWidget {
   const ConnectScreen({super.key});
@@ -669,15 +670,7 @@ class _BrandPanel extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [Color(0xFF5AA9FF), Color(0xFF37D7B0)]),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.swap_vert_rounded, color: Color(0xFF04111F), size: 24),
-                      ),
+                      const VTorrentLogo(key: ValueKey('connect-logo'), size: 38),
                       const SizedBox(width: 11),
                       const Text('vTorrent', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
                       const SizedBox(width: 8),

@@ -145,6 +145,17 @@ void main() {
       expect(snap.serverState.upRateLimit, 512 * 1024);
       final limits = await client.getSpeedLimits();
       expect(limits['dl_limit'], 2 * 1024 * 1024);
+      await client.setSpeedLimits(
+        dlLimit: 3 * 1024 * 1024,
+        upLimit: 768 * 1024,
+        altDlLimit: 512 * 1024,
+        altUpLimit: 256 * 1024,
+      );
+      final combined = await client.getSpeedLimits();
+      expect(combined['dl_limit'], 3 * 1024 * 1024);
+      expect(combined['up_limit'], 768 * 1024);
+      expect(combined['alt_dl_limit'], 512 * 1024);
+      expect(combined['alt_up_limit'], 256 * 1024);
 
       final prefs = await client.appPreferences();
       for (final field in kPrefFields) {
@@ -157,6 +168,42 @@ void main() {
       expect(updated['save_path'], '/downloads/new');
       // Unrelated keys survive a partial update.
       expect(updated['listen_port'], 6881);
+    });
+
+    test('streams completed files to disk and cleans up partial files', () async {
+      await client.login();
+      await client.fetchCapabilities();
+      final data = await client.syncMainData(0);
+      final torrents = (data['torrents'] as Map).values.whereType<Map>().toList();
+      final torrent = torrents.firstWhere((t) => (t['name'] as String).contains('ubuntu'));
+      final hash = torrent['hash'] as String;
+      final file = torrent['name'] as String;
+      final dir = Directory.systemTemp.createTempSync('vtorrent_stream_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      final destination = '${dir.path}/download.iso';
+      var received = 0;
+      await client.downloadTorrentFileToFile(hash, file, destination, onProgress: (r, total) {
+        received = r;
+        expect(total, 256 * 1024);
+      });
+      final result = File(destination);
+      expect(await result.exists(), isTrue);
+      expect(await result.length(), 256 * 1024);
+      final bytes = await result.readAsBytes();
+      expect(bytes[0], 0);
+      expect(bytes[255], 255);
+      expect(bytes[256], 0);
+      expect(received, 256 * 1024);
+      expect(await File('$destination.part').exists(), isFalse);
+
+      final missing = '${dir.path}/missing.iso';
+      await expectLater(
+        client.downloadTorrentFileToFile(hash, 'does-not-exist.iso', missing),
+        throwsA(isA<QbtException>()),
+      );
+      expect(await File(missing).exists(), isFalse);
+      expect(await File('$missing.part').exists(), isFalse);
     });
 
     test('adds torrents via magnet links and multipart files', () async {

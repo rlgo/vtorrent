@@ -8,6 +8,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/logo.dart';
 
 Future<void> showAboutDialog(BuildContext context) {
   return showDialog<void>(context: context, builder: (_) => const _AboutDialog());
@@ -148,12 +149,12 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
 
     return AppDialog(
       title: 'About vTorrent',
-      icon: Icons.swap_vert_rounded,
+      iconWidget: const VTorrentLogo(key: ValueKey('about-dialog-logo'), size: 34),
       width: 640,
       actions: [
         AppButton(label: 'Open source licenses', variant: AppButtonVariant.ghost, onPressed: () {
           Navigator.of(context).pop();
-          showLicensePage(context: context, applicationName: 'vTorrent', applicationVersion: '1.0.0', applicationIcon: const Icon(Icons.swap_vert_rounded));
+          showLicensePage(context: context, applicationName: 'vTorrent', applicationVersion: '1.0.0', applicationIcon: const VTorrentLogo(size: 48));
         }),
         AppButton(label: 'Close', variant: AppButtonVariant.primary, onPressed: () => Navigator.of(context).pop()),
       ],
@@ -163,12 +164,7 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
         children: [
           Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF5AA9FF), Color(0xFF37D7B0)]), borderRadius: BorderRadius.circular(13)),
-                child: const Icon(Icons.swap_vert_rounded, color: Color(0xFF04111F), size: 29),
-              ),
+              const VTorrentLogo(key: ValueKey('about-logo'), size: 48),
               const SizedBox(width: 13),
               Expanded(
                 child: Column(

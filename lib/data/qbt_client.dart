@@ -175,8 +175,10 @@ class QbtClient {
     return data.toString();
   }
 
-  String _errorMessage(Response<dynamic> response) {
-    final raw = _bodyText(response).trim();
+  String _errorMessage(Response<dynamic> response) => _parseErrorMessage(_bodyText(response));
+
+  String _parseErrorMessage(String text) {
+    final raw = text.trim();
     if (raw.isEmpty) return '';
     try {
       final decoded = jsonDecode(raw);
@@ -191,9 +193,9 @@ class QbtClient {
     return _cleanMessage(raw.replaceAll(RegExp(r'<[^>]+>'), ' '));
   }
 
-  Never _throwFor(Response<dynamic> response) {
-    final status = response.statusCode ?? 0;
-    final raw = _errorMessage(response);
+  Never _throwFor(Response<dynamic> response) => _throwForStatus(response.statusCode ?? 0, _errorMessage(response));
+
+  Never _throwForStatus(int status, String raw) {
     final lower = raw.toLowerCase();
     final fallback = switch (status) {
       400 => 'qBittorrent rejected the parameters.',
@@ -675,11 +677,112 @@ class QbtClient {
     throw const QbtException(QbtErrorKind.parse, 'qBittorrent returned an empty torrent file.');
   }
 
-  Future<Uint8List> downloadTorrentFile(String hash, String file) async {
-    final response = await _get('/torrents/downloadFile', query: {'hash': hash, 'file': file}, responseType: ResponseType.bytes, receiveTimeout: const Duration(minutes: 10));
-    final data = response.data;
-    if (data is List<int>) return Uint8List.fromList(data);
-    throw const QbtException(QbtErrorKind.parse, 'qBittorrent returned an empty file.');
+  /// Streams `/torrents/downloadFile` directly to [destinationPath] instead of
+  /// buffering the whole file in memory. Writes a `.part` sibling first and
+  /// renames it into place on success; partial files are removed on failure.
+  Future<void> downloadTorrentFileToFile(
+    String hash,
+    String file,
+    String destinationPath, {
+    void Function(int received, int? total)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    await _ensureAuthenticated();
+    var retried = false;
+    while (true) {
+      Response<ResponseBody> response;
+      try {
+        response = await _dio.request<ResponseBody>(
+          '/torrents/downloadFile',
+          queryParameters: {'hash': hash, 'file': file},
+          cancelToken: cancelToken,
+          options: Options(
+            method: 'GET',
+            headers: _headers(),
+            responseType: ResponseType.stream,
+            receiveTimeout: const Duration(minutes: 10),
+          ),
+        );
+      } on DioException catch (e) {
+        if (e.type == DioExceptionType.cancel) {
+          throw const QbtException(QbtErrorKind.unknown, 'Download cancelled.');
+        }
+        throw _mapDioError(e);
+      }
+      final status = response.statusCode ?? 0;
+      if (status >= 200 && status < 300) {
+        final body = response.data;
+        if (body == null) {
+          throw const QbtException(QbtErrorKind.parse, 'qBittorrent returned an empty file.');
+        }
+        final total = int.tryParse(response.headers.value(Headers.contentLengthHeader) ?? '');
+        await _streamBodyToFile(body.stream, destinationPath, total: total, onProgress: onProgress);
+        return;
+      }
+      final raw = await _readErrorStream(response.data?.stream);
+      if (!profile.useApiKey && !retried && (status == 401 || status == 403)) {
+        final lower = raw.toLowerCase();
+        if (!lower.contains('banned') && !lower.contains('too many failed')) {
+          retried = true;
+          _authenticated = false;
+          _sessionCookie = null;
+          await _ensureAuthenticated();
+          continue;
+        }
+      }
+      _throwForStatus(status, _parseErrorMessage(raw));
+    }
+  }
+
+  Future<String> _readErrorStream(Stream<List<int>>? stream) async {
+    if (stream == null) return '';
+    final bytes = <int>[];
+    var count = 0;
+    const limit = 64 * 1024;
+    await for (final chunk in stream) {
+      final remaining = limit - count;
+      if (remaining <= 0) break;
+      final take = chunk.length <= remaining ? chunk : chunk.sublist(0, remaining);
+      bytes.addAll(take);
+      count += take.length;
+      if (count >= limit) break;
+    }
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  Future<void> _streamBodyToFile(
+    Stream<List<int>> stream,
+    String destinationPath, {
+    int? total,
+    void Function(int received, int? total)? onProgress,
+  }) async {
+    final destination = File(destinationPath);
+    final part = File('$destinationPath.part');
+    RandomAccessFile? raf;
+    try {
+      await destination.parent.create(recursive: true);
+      raf = await part.open(mode: FileMode.write);
+      var received = 0;
+      await for (final chunk in stream) {
+        await raf.writeFrom(chunk);
+        received += chunk.length;
+        onProgress?.call(received, total);
+      }
+      await raf.close();
+      raf = null;
+      if (await destination.exists()) await destination.delete();
+      await part.rename(destination.path);
+    } catch (e) {
+      try {
+        await raf?.close();
+      } catch (_) {}
+      raf = null;
+      try {
+        if (await part.exists()) await part.delete();
+      } catch (_) {}
+      if (e is DioException) throw _mapDioError(e);
+      rethrow;
+    }
   }
 
   // ---------------------------------------------------------------------------

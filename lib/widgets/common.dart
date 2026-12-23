@@ -148,7 +148,8 @@ class ToolbarButton extends StatelessWidget {
     this.tooltip,
   });
 
-  static const double height = 34;
+  static const double height = 28;
+  static const double width = 28;
 
   final String label;
   final IconData? icon;
@@ -175,9 +176,6 @@ class ToolbarButton extends StatelessWidget {
         press = interactive ? AppOverlays.primaryPressed(context) : Colors.transparent;
         focus = interactive ? AppOverlays.primaryFocus(context) : Colors.transparent;
       case ToolbarButtonVariant.active:
-        // Open/toggled state deliberately keeps neutral ghost chrome; only the
-        // small indicator dot carries the accent. No blue/black fill, even
-        // while hovered, pressed or focused.
         background = Colors.transparent;
         foreground = interactive ? colors.onSurface.withValues(alpha: 0.92) : palette.muted.withValues(alpha: 0.48);
         hover = interactive ? AppOverlays.hover(context) : Colors.transparent;
@@ -191,56 +189,26 @@ class ToolbarButton extends StatelessWidget {
         focus = interactive ? AppOverlays.focus(context) : Colors.transparent;
     }
 
-    final horizontal = variant == ToolbarButtonVariant.primary ? 14.0 : 12.0;
     final button = SizedBox(
+      width: width,
       height: height,
       child: Material(
         color: background,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(7),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: interactive ? onPressed : null,
           mouseCursor: interactive ? SystemMouseCursors.click : SystemMouseCursors.basic,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(7),
           hoverColor: hover,
           splashColor: press,
           highlightColor: press,
           focusColor: focus,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: horizontal),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 16, color: foreground),
-                  const SizedBox(width: 7),
-                ],
-                Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.1, letterSpacing: 0.05, color: foreground),
-                ),
-                if (variant == ToolbarButtonVariant.active) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    key: const ValueKey('toolbar-active-indicator'),
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: interactive ? colors.primary : palette.muted.withValues(alpha: 0.45),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          child: Center(child: Icon(icon ?? Icons.circle_outlined, size: 17, color: foreground)),
         ),
       ),
     );
-    if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, waitDuration: const Duration(milliseconds: 500), child: button);
+    return Tooltip(message: tooltip ?? label, waitDuration: const Duration(milliseconds: 500), child: button);
   }
 }
 
@@ -543,6 +511,7 @@ class AppDialog extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.icon,
+    this.iconWidget,
     this.actions = const [],
     this.width = 560,
     this.scrollable = true,
@@ -552,6 +521,7 @@ class AppDialog extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
+  final Widget? iconWidget;
   final Widget child;
   final List<Widget> actions;
   final double width;
@@ -577,7 +547,10 @@ class AppDialog extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (icon != null) ...[
+                  if (iconWidget != null) ...[
+                    iconWidget!,
+                    const SizedBox(width: 12),
+                  ] else if (icon != null) ...[
                     Container(
                       width: 36,
                       height: 36,

@@ -6,10 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtorrent3/app.dart';
+import 'package:vtorrent3/core/theme.dart';
 import 'package:vtorrent3/data/local_store.dart';
 import 'package:vtorrent3/data/qbt_client.dart';
 import 'package:vtorrent3/models/profile.dart';
 import 'package:vtorrent3/state/app_providers.dart';
+import 'package:vtorrent3/widgets/common.dart';
+import 'package:vtorrent3/widgets/logo.dart';
 
 import '../tool/fake_qbt_server.dart';
 
@@ -56,15 +59,15 @@ Future<void> _tapWithModifier(WidgetTester tester, Finder finder, LogicalKeyboar
   await tester.pump(const Duration(milliseconds: 80));
 }
 
-Future<void> _rightClick(WidgetTester tester, Finder finder) async {
-  final gesture = await tester.startGesture(tester.getCenter(finder), kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
+Future<void> _rightClickAt(WidgetTester tester, Offset position) async {
+  final gesture = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
   await gesture.up();
-  // Several frames are needed: the first tick starts the popup animation and
-  // later ticks finish the route transition so the menu becomes hit-testable.
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 80));
   }
 }
+
+Future<void> _rightClick(WidgetTester tester, Finder finder) => _rightClickAt(tester, tester.getCenter(finder));
 
 void main() {
   late FakeQbtServer server;
@@ -147,42 +150,260 @@ void main() {
     await _pumpUntil(tester, find.text('ubuntu-24.04.3-desktop-amd64.iso'));
     await _pumpFor(tester, const Duration(milliseconds: 400));
 
-    // Toolbar geometry: every action shares a 34 px height and center line with
-    // the search field and the 34×34 Columns / More icon buttons.
-    for (final key in ['toolbar-add', 'toolbar-start', 'toolbar-stop', 'toolbar-remove', 'toolbar-details']) {
-      final size = tester.getSize(find.byKey(ValueKey(key)));
-      expect(size.height, closeTo(34, 0.01), reason: '$key height');
+    // Compact top bar: stats show values only with their labels as tooltips;
+    // alt speed is icon-only; the server selector is a flat 28px ghost trigger.
+    expect(tester.getSize(find.byKey(const ValueKey('top-bar'))).height, closeTo(42, 0.01));
+    expect(find.byKey(const ValueKey('header-stat-free')), findsNothing);
+    expect(find.byKey(const ValueKey('header-stat-external-ip')), findsNothing);
+    for (final entry in {
+      'header-stat-download': 'Download',
+      'header-stat-upload': 'Upload',
+    }.entries) {
+      final stat = find.byKey(ValueKey(entry.key));
+      expect(stat, findsOneWidget, reason: entry.key);
+      final tooltip = find.descendant(of: stat, matching: find.byType(Tooltip));
+      expect(tooltip, findsOneWidget, reason: entry.key);
+      expect(tester.widget<Tooltip>(tooltip).message, entry.value);
+      expect(find.descendant(of: stat, matching: find.text(entry.value)), findsNothing, reason: '${entry.key} hides its label');
+      final statValue = tester.widget<Text>(find.descendant(of: stat, matching: find.byType(Text)));
+      expect(statValue.style?.fontWeight, FontWeight.w500, reason: '${entry.key} matches filter row weight');
     }
-    for (final key in ['toolbar-columns', 'toolbar-more']) {
-      final size = tester.getSize(find.byKey(ValueKey(key)));
-      expect(size.width, closeTo(34, 0.01), reason: '$key width');
-      expect(size.height, closeTo(34, 0.01), reason: '$key height');
+    final topBar = find.byKey(const ValueKey('top-bar'));
+    final topBarSearch = find.byKey(const ValueKey('top-bar-search'));
+    expect(topBarSearch, findsOneWidget);
+    expect(tester.getTopRight(topBarSearch).dx, closeTo(tester.getTopRight(topBar).dx - 12, 0.6));
+    final altSpeed = find.byKey(const ValueKey('header-alt-speed'));
+    expect(altSpeed, findsOneWidget);
+    // The action icons sit to the left of the rightmost stats group.
+    expect(tester.getTopRight(altSpeed).dx, lessThan(tester.getTopLeft(find.byKey(const ValueKey('header-stat-download'))).dx));
+    expect(find.descendant(of: altSpeed, matching: find.text('Alt speed')), findsNothing);
+    expect(find.descendant(of: altSpeed, matching: find.byIcon(Icons.speed_rounded)), findsOneWidget);
+    Tooltip altTooltip() => tester.widget<Tooltip>(find.ancestor(of: altSpeed, matching: find.byType(Tooltip)));
+    String statTooltip(String key) => tester.widget<Tooltip>(
+          find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Tooltip)),
+        ).message!;
+    Finder statLimitChip(String key) => find.byKey(ValueKey('$key-limit'));
+    bool statLimited(String key) => statLimitChip(key).evaluate().isNotEmpty;
+    expect(altTooltip().message, contains('OFF'));
+    expect(statLimited('header-stat-download'), isFalse);
+    expect(statLimited('header-stat-upload'), isFalse);
+    expect(statTooltip('header-stat-download'), 'Download');
+    expect(statTooltip('header-stat-upload'), 'Upload');
+    await tester.tap(altSpeed);
+    await _pumpFor(tester, const Duration(milliseconds: 500));
+    expect(altTooltip().message, contains('ON'));
+    // Fake server's alternative limits are 10240 KiB/s, so both speeds show
+    // the warning-coloured limit indicator while alt mode is active.
+    expect(statLimited('header-stat-download'), isTrue);
+    expect(statLimited('header-stat-upload'), isTrue);
+    expect(statTooltip('header-stat-download'), contains('Alternative limit 10 MiB/s'));
+    expect(statTooltip('header-stat-download'), contains('Alt speed active'));
+    expect(statTooltip('header-stat-upload'), contains('Alternative limit 10 MiB/s'));
+    expect(find.descendant(of: statLimitChip('header-stat-download'), matching: find.text('limit 10 MiB/s')), findsOneWidget);
+    expect(find.descendant(of: statLimitChip('header-stat-upload'), matching: find.text('limit 10 MiB/s')), findsOneWidget);
+    await tester.tap(altSpeed);
+    await _pumpFor(tester, const Duration(milliseconds: 500));
+    expect(altTooltip().message, contains('OFF'));
+    expect(statLimited('header-stat-download'), isFalse);
+    expect(statLimited('header-stat-upload'), isFalse);
+
+    // Header order: title, server selector, then the left-aligned transfer
+    // buttons, Pause/Resume after Remove, global controls, stats, search last.
+    final pauseSession = find.byTooltip('Pause session (all transfers)');
+    final speedLimitsButton = find.byTooltip('Speed limits');
+    expect(pauseSession, findsOneWidget);
+    expect(speedLimitsButton, findsOneWidget);
+    final serverSelector = find.byKey(const ValueKey('server-selector'));
+    expect(tester.getTopLeft(serverSelector).dx, lessThan(tester.getTopLeft(find.byKey(const ValueKey('toolbar-filters-toggle'))).dx));
+    for (final pair in [
+      ['toolbar-filters-toggle', 'toolbar-add'],
+      ['toolbar-add', 'toolbar-start'],
+      ['toolbar-start', 'toolbar-stop'],
+      ['toolbar-stop', 'toolbar-remove'],
+    ]) {
+      expect(tester.getTopLeft(find.byKey(ValueKey(pair[0]))).dx, lessThan(tester.getTopLeft(find.byKey(ValueKey(pair[1]))).dx), reason: '${pair[0]} before ${pair[1]}');
     }
+    expect(tester.getTopRight(find.byKey(const ValueKey('toolbar-remove'))).dx, lessThan(tester.getTopLeft(pauseSession).dx));
+    expect(tester.getTopRight(pauseSession).dx, lessThan(tester.getTopLeft(altSpeed).dx));
+    expect(tester.getTopLeft(altSpeed).dx, lessThan(tester.getTopLeft(speedLimitsButton).dx));
+    expect(tester.getTopRight(speedLimitsButton).dx, lessThan(tester.getTopLeft(find.byKey(const ValueKey('header-stat-download'))).dx));
+    expect(tester.getTopRight(find.byKey(const ValueKey('header-stat-upload'))).dx, lessThan(tester.getTopLeft(topBarSearch).dx));
+
+    // Alt speed has the same visible hover treatment as the Pause/Resume icon
+    // button (a local Material renders the InkWell hover above the top bar).
+    final altInk = tester.widget<InkWell>(altSpeed);
+    final pauseInk = tester.widget<InkWell>(find.descendant(of: pauseSession, matching: find.byType(InkWell)));
+    expect(altInk.hoverColor, pauseInk.hoverColor);
+    expect(altInk.hoverColor, isNot(Colors.transparent));
+    expect(find.ancestor(of: altSpeed, matching: find.byType(Material)), findsWidgets);
+
+    // Speed stats use a fixed outer slot, so polling changes do not shift the
+    // stats or adjacent header actions.
+    for (final key in ['header-stat-download', 'header-stat-upload']) {
+      expect(find.byKey(ValueKey('$key-value')), findsOneWidget, reason: '$key value text');
+    }
+    final stableKeys = ['header-stat-download', 'header-stat-upload', 'header-alt-speed', 'top-bar-search'];
+    final stableX = {for (final key in stableKeys) key: tester.getTopLeft(find.byKey(ValueKey(key))).dx};
+    await _pumpFor(tester, const Duration(seconds: 3));
+    for (final key in stableKeys) {
+      expect(tester.getTopLeft(find.byKey(ValueKey(key))).dx, closeTo(stableX[key]!, 0.01), reason: '$key stays put when speeds change');
+    }
+
+    expect(serverSelector, findsOneWidget);
+    expect(tester.getSize(serverSelector).height, closeTo(28, 0.01));
+    final serverSelectorMaterial = tester.widget<Material>(find.descendant(of: serverSelector, matching: find.byType(Material)));
+    expect(serverSelectorMaterial.color, Colors.transparent);
+    expect((serverSelectorMaterial.shape! as RoundedRectangleBorder).side, BorderSide.none);
+
+    // Speed limits dialog configures both global and alternative limits.
+    await tester.tap(speedLimitsButton);
+    await _pumpUntil(tester, find.byKey(const ValueKey('speed-limit-dl')));
+    expect(find.text('Speed limits'), findsOneWidget);
+    expect(find.text('GLOBAL LIMITS'), findsOneWidget);
+    expect(find.text('ALTERNATIVE LIMITS'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('speed-limit-alt-dl'))).controller!.text, '10240');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('speed-limit-alt-up'))).controller!.text, '10240');
+    await tester.enterText(find.byKey(const ValueKey('speed-limit-dl')), '2048');
+    await tester.enterText(find.byKey(const ValueKey('speed-limit-up')), '512');
+    await tester.enterText(find.byKey(const ValueKey('speed-limit-alt-dl')), '1024');
+    await tester.enterText(find.byKey(const ValueKey('speed-limit-alt-up')), '256');
+    await tester.tap(find.text('Apply limits'));
+    await _pumpFor(tester, const Duration(milliseconds: 700));
+    expect(find.byKey(const ValueKey('speed-limit-dl')), findsNothing);
+    expect(statLimited('header-stat-download'), isTrue);
+    expect(statLimited('header-stat-upload'), isTrue);
+    expect(statTooltip('header-stat-download'), contains('Global limit 2.0 MiB/s'));
+    expect(statTooltip('header-stat-upload'), contains('Global limit 512 KiB/s'));
+    expect(find.descendant(of: statLimitChip('header-stat-download'), matching: find.text('limit 2.0 MiB/s')), findsOneWidget);
+    expect(find.descendant(of: statLimitChip('header-stat-upload'), matching: find.text('limit 512 KiB/s')), findsOneWidget);
+    // The limit chip hugs the actual speed text rather than the end of a fixed
+    // value slot, and the fixed outer stat width keeps actions stable.
+    for (final key in ['header-stat-download', 'header-stat-upload']) {
+      final valueRight = tester.getTopRight(find.byKey(ValueKey('$key-value'))).dx;
+      final chipLeft = tester.getTopLeft(statLimitChip(key)).dx;
+      expect(chipLeft - valueRight, closeTo(6, 0.8), reason: '$key chip is adjacent to speed');
+    }
+    final limitedX = {for (final key in stableKeys) key: tester.getTopLeft(find.byKey(ValueKey(key))).dx};
+    await _pumpFor(tester, const Duration(seconds: 2));
+    for (final key in stableKeys) {
+      expect(tester.getTopLeft(find.byKey(ValueKey(key))).dx, closeTo(limitedX[key]!, 0.01), reason: '$key stays put while limited');
+    }
+
+    // Switching alt mode swaps the indicators to the alternative limits.
+    await tester.tap(altSpeed);
+    await _pumpFor(tester, const Duration(milliseconds: 500));
+    expect(statLimited('header-stat-download'), isTrue);
+    expect(statLimited('header-stat-upload'), isTrue);
+    expect(statTooltip('header-stat-download'), contains('Alternative limit 1.0 MiB/s'));
+    expect(statTooltip('header-stat-upload'), contains('Alternative limit 256 KiB/s'));
+    expect(find.descendant(of: statLimitChip('header-stat-download'), matching: find.text('limit 1.0 MiB/s')), findsOneWidget);
+    expect(find.descendant(of: statLimitChip('header-stat-upload'), matching: find.text('limit 256 KiB/s')), findsOneWidget);
+    await tester.tap(altSpeed);
+    await _pumpFor(tester, const Duration(milliseconds: 500));
+    expect(statTooltip('header-stat-download'), contains('Global limit 2.0 MiB/s'));
+
+    // Reopening the dialog shows the saved values.
+    await tester.tap(speedLimitsButton);
+    await _pumpUntil(tester, find.byKey(const ValueKey('speed-limit-dl')));
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('speed-limit-dl'))).controller!.text, '2048');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('speed-limit-up'))).controller!.text, '512');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('speed-limit-alt-dl'))).controller!.text, '1024');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('speed-limit-alt-up'))).controller!.text, '256');
+    await tester.tap(find.text('Cancel'));
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+
+    // The second top bar is merged into the main top bar; the transfer list
+    // sits on the same panel surface as the Trackers / Peers tables.
+    final topBarDecoration = tester.widget<Container>(find.byKey(const ValueKey('top-bar'))).decoration! as BoxDecoration;
+    expect(find.byKey(const ValueKey('transfers-toolbar')), findsNothing);
+    expect(find.ancestor(of: find.byKey(const ValueKey('toolbar-add')), matching: find.byKey(const ValueKey('top-bar'))), findsWidgets);
+    expect(tester.widget<ColoredBox>(find.byKey(const ValueKey('transfers-table-surface'))).color, topBarDecoration.color);
+
+    // Merged toolbar controls remain 28×28 icon-only with the sidebar toggle
+    // first; Details / Filter / More / Columns buttons are gone.
+    for (final key in ['toolbar-filters-toggle', 'toolbar-add', 'toolbar-start', 'toolbar-stop', 'toolbar-remove']) {
+      final size = tester.getSize(find.byKey(ValueKey(key)));
+      expect(size.width, closeTo(28, 0.01), reason: '$key width');
+      expect(size.height, closeTo(28, 0.01), reason: '$key height');
+      expect(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text)), findsNothing, reason: '$key icon-only');
+    }
+    expect(find.byKey(const ValueKey('toolbar-details')), findsNothing);
+    expect(find.byKey(const ValueKey('toolbar-more')), findsNothing);
+    expect(find.byKey(const ValueKey('toolbar-columns')), findsNothing);
     final addCenterY = tester.getCenter(find.byKey(const ValueKey('toolbar-add'))).dy;
-    for (final key in ['toolbar-start', 'toolbar-stop', 'toolbar-remove', 'toolbar-details', 'toolbar-columns', 'toolbar-more']) {
+    for (final key in ['toolbar-filters-toggle', 'toolbar-start', 'toolbar-stop', 'toolbar-remove']) {
       expect(tester.getCenter(find.byKey(ValueKey(key))).dy, closeTo(addCenterY, 0.01), reason: '$key vertical alignment');
     }
+    expect(tester.getTopLeft(find.byKey(const ValueKey('toolbar-filters-toggle'))).dx, lessThan(tester.getTopLeft(find.byKey(const ValueKey('toolbar-add'))).dx));
+    final toolbarSearch = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Search torrents…');
+    final searchSize = tester.getSize(toolbarSearch);
+    expect(searchSize.width, closeTo(200, 0.01));
+    expect(searchSize.height, closeTo(30, 0.01));
 
-    // Footer stats (qBittorrent version, Web API version, Synced time) sit flush
-    // against the right edge of the footer's inner padding.
+    // Footer: versions are centred; sync icon + time, Free disk and External
+    // IP are right-aligned, with External IP flush against the right padding.
     final footer = find.byKey(const ValueKey('transfers-footer'));
-    final footerStats = find.byKey(const ValueKey('footer-sync-stats'));
-    expect(footerStats, findsOneWidget);
-    final footerStatsText = tester.widget<Text>(footerStats).data ?? '';
-    expect(footerStatsText, contains('qBittorrent'));
-    expect(footerStatsText, contains('Web API'));
-    expect(footerStatsText, contains('Synced'));
-    expect(tester.getTopRight(footerStats).dx, closeTo(tester.getTopRight(footer).dx - 12, 0.6));
+    final footerVersion = find.byKey(const ValueKey('footer-version-stats'));
+    expect(footerVersion, findsOneWidget);
+    final footerVersionText = tester.widget<Text>(footerVersion).data ?? '';
+    expect(footerVersionText, contains('qBittorrent'));
+    expect(footerVersionText, contains('Web API'));
+    expect(tester.getCenter(footerVersion).dx, closeTo(tester.getCenter(footer).dx, 0.6));
+    final footerSynced = find.byKey(const ValueKey('footer-synced'));
+    expect(footerSynced, findsOneWidget);
+    expect(find.descendant(of: footerSynced, matching: find.byIcon(Icons.sync_rounded)), findsOneWidget);
+    final syncedTooltip = tester.widget<Tooltip>(find.ancestor(of: footerSynced, matching: find.byType(Tooltip)));
+    expect(syncedTooltip.message, contains('Synced at'));
+    expect(find.descendant(of: footer, matching: find.text('Synced')), findsNothing);
+    final footerFree = find.byKey(const ValueKey('footer-free-disk'));
+    final footerIp = find.byKey(const ValueKey('footer-external-ip'));
+    expect(footerFree, findsOneWidget);
+    expect(footerIp, findsOneWidget);
+    expect(find.descendant(of: footerFree, matching: find.byIcon(Icons.storage_rounded)), findsOneWidget);
+    expect(find.descendant(of: footerIp, matching: find.byIcon(Icons.public_rounded)), findsOneWidget);
+    expect(find.descendant(of: footerIp, matching: find.text('203.0.113.42')), findsOneWidget);
+    expect(tester.getTopRight(footerSynced).dx, lessThan(tester.getTopLeft(footerFree).dx));
+    expect(tester.getTopRight(footerFree).dx, lessThan(tester.getTopLeft(footerIp).dx));
+    expect(tester.getTopRight(footerIp).dx, closeTo(tester.getTopRight(footer).dx - 12, 0.6));
 
-    // Left rail geometry: every item is a 62×52 pill centered in the 70 px
-    // rail, with a consistent 56 px vertical footprint (52 px + 2×2 margins).
-    for (final key in ['rail-transfers', 'rail-search', 'rail-rss', 'rail-log', 'rail-create', 'rail-stats', 'rail-cookies', 'rail-options', 'rail-about']) {
-      final pill = find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Material));
+    // Left rail geometry: every item is an icon-only 38×38 pill centered in
+    // the compact 46 px rail, with a 42 px vertical footprint (38 + 2×2 margins).
+    const railItems = {
+      'rail-transfers': ('Transfers', 'Transfers'),
+      'rail-search': ('Search', 'Search'),
+      'rail-rss': ('RSS', 'RSS'),
+      'rail-log': ('Log', 'Log'),
+      'rail-create': ('Create', 'Torrent Creator'),
+      'rail-stats': ('Stats', 'Statistics'),
+      'rail-cookies': ('Cookies', 'Manage download cookies'),
+      'rail-options': ('Options', 'qBittorrent'),
+      'rail-about': ('About', 'About vTorrent'),
+    };
+    for (final entry in railItems.entries) {
+      final key = entry.key;
+      final button = find.byKey(ValueKey(key));
+      final pill = find.descendant(of: button, matching: find.byType(Material));
       final size = tester.getSize(pill);
-      expect(size.width, closeTo(62, 0.01), reason: '$key width');
-      expect(size.height, closeTo(52, 0.01), reason: '$key height');
-      expect(tester.getCenter(pill).dx, closeTo(35, 0.01), reason: '$key horizontal center');
+      expect(size.width, closeTo(38, 0.01), reason: '$key width');
+      expect(size.height, closeTo(38, 0.01), reason: '$key height');
+      expect(tester.getCenter(pill).dx, closeTo(23, 0.01), reason: '$key horizontal center');
+      // Tab labels are removed; names remain available through hover tooltips.
+      expect(find.descendant(of: button, matching: find.text(entry.value.$1)), findsNothing, reason: '$key hides its label');
+      final tooltip = tester.widget<Tooltip>(find.descendant(of: button, matching: find.byType(Tooltip)));
+      expect(tooltip.message, contains(entry.value.$2), reason: '$key tooltip');
     }
+    // The selected rail item is completely static on hover; inactive items get
+    // a clearly visible neutral hover tint distinct from the active pill.
+    expect(find.byKey(const ValueKey('rail-logo')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('rail-logo')), matching: find.byType(Image)), findsOneWidget);
+    final activeRailInk = tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('rail-transfers')), matching: find.byType(InkWell)));
+    expect(activeRailInk.hoverColor, Colors.transparent);
+    expect(activeRailInk.splashColor, Colors.transparent);
+    final inactiveRailInk = tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('rail-search')), matching: find.byType(InkWell)));
+    expect(inactiveRailInk.hoverColor, isNotNull);
+    expect(inactiveRailInk.hoverColor, isNot(Colors.transparent));
+    expect(inactiveRailInk.hoverColor!.a, greaterThan(0.05));
+    expect(inactiveRailInk.hoverColor, isNot(activeRailInk.hoverColor));
     for (final group in [
       ['rail-transfers', 'rail-search', 'rail-rss', 'rail-log'],
       ['rail-create', 'rail-stats', 'rail-cookies'],
@@ -190,25 +411,34 @@ void main() {
     ]) {
       final ys = group.map((key) => tester.getCenter(find.byKey(ValueKey(key))).dy).toList();
       for (var i = 1; i < ys.length; i++) {
-        expect(ys[i] - ys[i - 1], closeTo(56, 0.01), reason: '${group[i]} vertical rhythm');
+        expect(ys[i] - ys[i - 1], closeTo(42, 0.01), reason: '${group[i]} vertical rhythm');
       }
     }
 
-    // Menu triggers use the same neutral Material/InkWell as the other
-    // controls and open under their anchor buttons.
-    await tester.tap(find.byKey(const ValueKey('toolbar-columns')));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Save path'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Save path'), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('toolbar-more')));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Manage categories…'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Manage categories…'), findsNothing);
+    // Right-clicking a transfer column header opens the checkbox column menu
+    // with every column toggleable (not just the old optional columns).
+    final settingsContainer = ProviderScope.containerOf(tester.element(find.byType(VTorrentApp)), listen: false);
+    await _rightClick(tester, find.byKey(const ValueKey('transfers-header-size')));
+    final columnMenu = find.byKey(const ValueKey('app-context-menu'));
+    expect(columnMenu, findsOneWidget);
+    for (final label in ['Name', 'Size', 'Progress', 'Status', 'Down', 'Up', 'Save path']) {
+      expect(find.descendant(of: columnMenu, matching: find.text(label)), findsOneWidget, reason: 'column menu $label');
+    }
+    expect(find.descendant(of: columnMenu, matching: find.byIcon(Icons.check_box_rounded)), findsWidgets);
+    expect(find.descendant(of: columnMenu, matching: find.byIcon(Icons.check_box_outline_blank_rounded)), findsWidgets);
+    // Toggle a non-optional core column off, then restore it from another header.
+    await tester.tap(find.descendant(of: columnMenu, matching: find.text('Size')));
+    await _pumpFor(tester, const Duration(milliseconds: 200));
+    expect(columnMenu, findsNothing);
+    expect(find.byKey(const ValueKey('transfers-header-size')), findsNothing);
+    expect(settingsContainer.read(settingsProvider).hiddenColumns, contains('size'));
+    await _rightClick(tester, find.byKey(const ValueKey('transfers-header-name')));
+    expect(columnMenu, findsOneWidget);
+    await tester.tap(find.descendant(of: columnMenu, matching: find.text('Size')));
+    await _pumpFor(tester, const Duration(milliseconds: 200));
+    expect(columnMenu, findsNothing);
+    expect(find.byKey(const ValueKey('transfers-header-size')), findsOneWidget);
+    expect(settingsContainer.read(settingsProvider).hiddenColumns, isNot(contains('size')));
 
     await tester.tap(find.text('Home server'));
     await tester.pump(const Duration(milliseconds: 250));
@@ -218,12 +448,23 @@ void main() {
     expect(find.text('Manage connections…'), findsNothing);
 
     // Sidebar filters by category, search narrows the list and clear restores it.
-    // The header height and first filter row position must not move when the
-    // Clear action appears.
-    final filterHeader = find.byKey(const ValueKey('sidebar-filter-header'));
+    // The FILTERS header is gone; the list starts directly with Statuses and
+    // never shifts when Clear becomes available in the toolbar.
     final allRowTop = tester.getTopLeft(find.text('All')).dy;
-    expect(tester.getSize(filterHeader).height, closeTo(34, 0.01));
-    expect(find.byKey(const ValueKey('sidebar-clear-filters')), findsNothing);
+    expect(find.byKey(const ValueKey('sidebar-filter-header')), findsNothing);
+    expect(find.text('FILTERS'), findsNothing);
+    expect(find.byKey(const ValueKey('toolbar-clear-filters')), findsNothing);
+
+    // Transfer column headers use the same crisp font styling as the filter
+    // status rows (All, Downloading, Seeding, …).
+    final headerNameText = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('transfers-header-size')), matching: find.byType(Text)));
+    final statusRowText = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('filter-status-downloading')), matching: find.text('Downloading')));
+    expect(headerNameText.style?.fontSize, 12.5);
+    expect(headerNameText.style?.fontSize, statusRowText.style?.fontSize);
+    expect(headerNameText.style?.fontWeight, FontWeight.w500);
+    expect(headerNameText.style?.fontWeight, statusRowText.style?.fontWeight);
+    expect(headerNameText.style?.letterSpacing, isNull);
+    expect(headerNameText.style?.color, statusRowText.style?.color);
 
     // Categories, Tags and Trackers start collapsed; Statuses is expanded.
     expect(find.byKey(const ValueKey('filter-section-categories')), findsOneWidget);
@@ -241,8 +482,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('debian-13.1.0-amd64-netinst.iso'), findsOneWidget);
     expect(find.text('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX'), findsNothing);
-    expect(find.byKey(const ValueKey('sidebar-clear-filters')), findsOneWidget);
-    expect(tester.getSize(filterHeader).height, closeTo(34, 0.01));
+    expect(find.byKey(const ValueKey('toolbar-clear-filters')), findsOneWidget);
     expect(tester.getTopLeft(find.text('All')).dy, closeTo(allRowTop, 0.01));
 
     // Collapsing Categories keeps the filter active and shows the summary.
@@ -251,21 +491,26 @@ void main() {
     expect(find.byKey(const ValueKey('filter-category-Linux')), findsNothing);
     expect(find.descendant(of: find.byKey(const ValueKey('filter-section-categories')), matching: find.text('Linux')), findsOneWidget);
 
-    // The whole sidebar collapses to a 36px strip and expands again; filters survive.
+    // The whole sidebar collapses completely (no strip) via the toolbar toggle
+    // and expands again; filters survive both transitions.
     final expandedSidebarWidth = tester.getSize(find.byKey(const ValueKey('filter-sidebar'))).width;
     final tableWidthExpanded = tester.getSize(find.byKey(const ValueKey('transfers-table'))).width;
-    await tester.tap(find.byKey(const ValueKey('collapse-filters-button')));
+    // The sidebar toggle uses the active/selected styling while expanded.
+    expect(tester.widget<AppIconButton>(find.byKey(const ValueKey('toolbar-filters-toggle'))).active, isTrue);
+    await tester.tap(find.byKey(const ValueKey('toolbar-filters-toggle')));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byKey(const ValueKey('filter-sidebar-collapsed')), findsOneWidget);
-    expect(tester.getSize(find.byKey(const ValueKey('filter-sidebar'))).width, closeTo(36, 0.01));
+    expect(tester.widget<AppIconButton>(find.byKey(const ValueKey('toolbar-filters-toggle'))).active, isFalse);
+    expect(find.byKey(const ValueKey('filter-sidebar')), findsNothing);
+    expect(find.byKey(const ValueKey('filter-sidebar-collapsed')), findsNothing);
     expect(tester.getSize(find.byKey(const ValueKey('transfers-table'))).width, greaterThan(tableWidthExpanded + 100));
     expect(find.text('debian-13.1.0-amd64-netinst.iso'), findsOneWidget);
     expect(find.text('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('expand-filters-button')));
+    await tester.tap(find.byKey(const ValueKey('toolbar-filters-toggle')));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byKey(const ValueKey('filter-sidebar-collapsed')), findsNothing);
+    expect(find.byKey(const ValueKey('filter-sidebar')), findsOneWidget);
+    expect(tester.widget<AppIconButton>(find.byKey(const ValueKey('toolbar-filters-toggle'))).active, isTrue);
     expect(tester.getSize(find.byKey(const ValueKey('filter-sidebar'))).width, closeTo(expandedSidebarWidth, 0.5));
-    expect(find.byKey(const ValueKey('sidebar-clear-filters')), findsOneWidget);
+    expect(find.byKey(const ValueKey('toolbar-clear-filters')), findsOneWidget);
 
     // Dragging the sidebar handle resizes and persists; double-click resets to 14%.
     final container = ProviderScope.containerOf(tester.element(find.byType(VTorrentApp)), listen: false);
@@ -275,7 +520,7 @@ void main() {
     final resized = container.read(settingsProvider).filterSidebarFraction;
     expect(resized, greaterThan(0.18));
     expect(resized, lessThanOrEqualTo(0.32));
-    expect(tester.getSize(find.byKey(const ValueKey('filter-sidebar'))).width, closeTo(1370 * resized, 1.0));
+    expect(tester.getSize(find.byKey(const ValueKey('filter-sidebar'))).width, closeTo(1394 * resized, 1.0));
     await tester.tap(filterHandle);
     await tester.pump(const Duration(milliseconds: 60));
     await tester.tap(filterHandle);
@@ -288,13 +533,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('ubuntu-24.04.3-desktop-amd64.iso'), findsOneWidget);
     expect(find.text('debian-13.1.0-amd64-netinst.iso'), findsNothing);
-    expect(tester.getSize(filterHeader).height, closeTo(34, 0.01));
     expect(tester.getTopLeft(find.text('All')).dy, closeTo(allRowTop, 0.01));
 
-    await tester.tap(find.byKey(const ValueKey('sidebar-clear-filters')));
+    await tester.tap(find.byKey(const ValueKey('toolbar-clear-filters')));
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX'), findsOneWidget);
-    expect(find.byKey(const ValueKey('sidebar-clear-filters')), findsNothing);
+    expect(find.byKey(const ValueKey('toolbar-clear-filters')), findsNothing);
     expect(tester.getTopLeft(find.text('All')).dy, closeTo(allRowTop, 0.01));
 
     // Open the details panel with a double click and browse its tabs.
@@ -302,7 +546,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 80));
     await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
     await _pumpFor(tester, const Duration(milliseconds: 800));
-    expect(find.text('Piece map'), findsOneWidget);
     expect(find.text('Trackers'), findsOneWidget);
 
     // Pieces include the downloaded piece count; clicking an info hash copies it.
@@ -312,7 +555,41 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('infohash-v1')));
     await tester.pump(const Duration(milliseconds: 150));
     expect(copiedText, ubuntuTorrent.infohashV1);
-    expect(find.text('Info hash copied'), findsOneWidget);
+    expect(find.text('Info hash v1 copied'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('infohash-v2')));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(copiedText, ubuntuTorrent.infohashV2);
+    expect(find.text('Info hash v2 copied'), findsOneWidget);
+    // General values and the Piece map heading use normal (unbold) weight.
+    final piecesValueText = tester.widget<Text>(find.textContaining('256 × '));
+    expect(piecesValueText.style?.fontWeight, FontWeight.w400);
+    final hashValueText = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('infohash-v1')), matching: find.byType(Text)));
+    expect(hashValueText.style?.fontWeight, FontWeight.w400);
+
+    // The piece map now lives at the bottom of General as a grid of
+    // individual squares.
+    final generalScrollable = find.descendant(of: find.byKey(const ValueKey('details-panel')), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('piece-map-section')), 300, scrollable: generalScrollable);
+    await tester.pump(const Duration(milliseconds: 150));
+    final pieceSection = find.byKey(const ValueKey('piece-map-section'));
+    expect(pieceSection, findsOneWidget);
+    expect(find.text('Piece map'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Piece map')).style?.fontWeight, FontWeight.w400);
+    for (final legend in ['Done', 'Downloading', 'Missing']) {
+      expect(find.descendant(of: pieceSection, matching: find.text(legend)), findsOneWidget, reason: 'piece legend $legend');
+    }
+    final pieceGrid = find.byKey(const ValueKey('piece-map-grid'));
+    expect(pieceGrid, findsOneWidget);
+    final pieceGridSize = tester.getSize(pieceGrid);
+    expect(pieceGridSize.height, greaterThan(40), reason: 'piece map is a multi-row grid');
+    // Done and Downloading colours are slightly lightened only in the piece map.
+    final palette = Theme.of(tester.element(pieceSection)).extension<AppPalette>()!;
+    Color legendColor(String key) {
+      final dot = find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Container));
+      return (tester.widget<Container>(dot).decoration! as BoxDecoration).color!;
+    }
+    expect(legendColor('piece-legend-done'), Color.lerp(palette.success, Colors.white, 0.22));
+    expect(legendColor('piece-legend-downloading'), Color.lerp(palette.download, Colors.white, 0.22));
 
     // Every torrent-detail header action (including Copy magnet link) uses the
     // regular 34×34 icon button and shares the same vertical center.
@@ -327,34 +604,21 @@ void main() {
       detailActionsCenterY ??= centerY;
       expect(centerY, closeTo(detailActionsCenterY, 0.01), reason: '$tooltip vertical center');
     }
+    // Copy magnet link uses the same link icon as the row context menu entry.
+    expect(find.descendant(of: find.byTooltip('Copy magnet link'), matching: find.byIcon(Icons.link_rounded)), findsOneWidget);
 
     // The details drawer overlays the table at 50% of the Transfers page width
-    // (page = 1440 window − 70 rail). Dragging clamps between 30% and 80%, and
+    // (page = 1440 window − 46 rail). Dragging clamps between 30% and 80%, and
     // double-clicking the handle resets to 50%.
-    const pageWidth = 1440.0 - 70.0;
+    const pageWidth = 1440.0 - 46.0;
     double overlayWidth() => tester.getSize(find.byKey(const ValueKey('details-overlay'))).width;
 
-    // Details uses neutral ghost chrome when active: a tiny accent dot, never a
-    // filled/blue button, including while the pointer hovers it.
-    final detailsButton = find.byKey(const ValueKey('toolbar-details'));
-    final detailsMaterial = find.descendant(of: detailsButton, matching: find.byType(Material));
-    expect(tester.widget<Material>(detailsMaterial).color, Colors.transparent);
-    expect(find.byKey(const ValueKey('toolbar-active-indicator')), findsOneWidget);
     // The details panel is flat: no elevation shadow, only its left border.
     final detailsPanel = tester.widget<Container>(find.byKey(const ValueKey('details-panel')));
     final detailsPanelDecoration = detailsPanel.decoration! as BoxDecoration;
     expect(detailsPanelDecoration.boxShadow, isNull);
     expect(detailsPanelDecoration.border, isNotNull);
-    final detailsCenter = tester.getCenter(detailsButton);
-    final hover = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await hover.addPointer(location: detailsCenter);
-    addTearDown(hover.removePointer);
-    await hover.moveTo(detailsCenter);
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(tester.widget<Material>(detailsMaterial).color, Colors.transparent);
-    expect(find.byKey(const ValueKey('toolbar-active-indicator')), findsOneWidget);
-    await hover.moveTo(const Offset(6, 860));
-    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.widget<ColoredBox>(find.byKey(const ValueKey('transfers-table-surface'))).color, detailsPanelDecoration.color);
     expect(overlayWidth(), closeTo(pageWidth * 0.50, 0.6));
     final handle = find.byKey(const ValueKey('details-resize-handle'));
     await tester.drag(handle, const Offset(-900, 0));
@@ -394,6 +658,7 @@ void main() {
       expect(texts, isNotEmpty, reason: '$tableId row values');
       for (final text in texts) {
         expect(text.style?.fontWeight ?? FontWeight.w400, FontWeight.w400, reason: '$tableId value "${text.data}"');
+        expect(text.style?.fontFamily, isNull, reason: '$tableId value "${text.data}" uses the default font family');
       }
     }
     expectRowValuesUseNormalWeight(trackersTable, 'trackers');
@@ -425,6 +690,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byKey(const ValueKey('trackers-header-message')), findsNothing);
     expect(overlayWidth(), closeTo(pageWidth * 0.50, 0.6));
+
+    // Right-clicking a tracker header opens the checkbox column menu with all
+    // tracker columns, including the width-hidden Message / Downloaded columns.
+    await _rightClick(tester, find.byKey(const ValueKey('trackers-header-status')));
+    final trackerColumnMenu = find.byKey(const ValueKey('app-context-menu'));
+    expect(trackerColumnMenu, findsOneWidget);
+    for (final label in ['Status', 'Tracker', 'Message', 'Tier', 'Seeds', 'Peers', 'Leeches', 'Downloaded']) {
+      expect(find.descendant(of: trackerColumnMenu, matching: find.text(label)), findsOneWidget, reason: 'tracker column menu $label');
+    }
+    expect(find.descendant(of: trackerColumnMenu, matching: find.byIcon(Icons.check_box_rounded)), findsWidgets);
+    expect(find.descendant(of: trackerColumnMenu, matching: find.byIcon(Icons.check_box_outline_blank_rounded)), findsWidgets);
+    // Enable Message manually at the default 50% width, then hide it again.
+    await tester.tap(find.descendant(of: trackerColumnMenu, matching: find.text('Message')));
+    await _pumpFor(tester, const Duration(milliseconds: 250));
+    expect(trackerColumnMenu, findsNothing);
+    expect(find.byKey(const ValueKey('trackers-header-message')), findsOneWidget);
+    expect(container.read(settingsProvider).visibleColumnsByTable['trackers'], contains('message'));
+    await _rightClick(tester, find.byKey(const ValueKey('trackers-header-message')));
+    expect(trackerColumnMenu, findsOneWidget);
+    await tester.tap(find.descendant(of: trackerColumnMenu, matching: find.text('Message')));
+    await _pumpFor(tester, const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('trackers-header-message')), findsNothing);
+    expect(container.read(settingsProvider).visibleColumnsByTable['trackers'], isNot(contains('message')));
+
     // Clicking a header sorts the table.
     await tester.tap(find.byKey(const ValueKey('trackers-header-seeds')));
     await tester.pump(const Duration(milliseconds: 150));
@@ -443,6 +732,7 @@ void main() {
     expect(find.text('Edit tracker…'), findsOneWidget);
     expect(find.text('Remove tracker…'), findsOneWidget);
     expect(find.text('Copy tracker URL'), findsOneWidget);
+    expect(find.text('Add tracker…'), findsOneWidget);
     await tester.tap(find.text('Edit tracker…'));
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(find.text('Tracker URL'), findsOneWidget);
@@ -455,12 +745,30 @@ void main() {
     expect(find.text('Edit tracker…'), findsNothing);
     expect(find.text('Remove tracker…'), findsNothing);
 
+    // The inline add-tracker row is gone; right-clicking blank table space
+    // opens the add-tracker context menu and dialog.
+    expect(find.text('Add tracker URLs (one per line)'), findsNothing);
+    final trackersRect = tester.getRect(trackersTable);
+    await _rightClickAt(tester, Offset(trackersRect.center.dx, trackersRect.bottom - 40));
+    final trackerBlankMenu = find.byKey(const ValueKey('app-context-menu'));
+    expect(trackerBlankMenu, findsOneWidget);
+    expect(find.descendant(of: trackerBlankMenu, matching: find.text('Add tracker…')), findsOneWidget);
+    await tester.tap(find.descendant(of: trackerBlankMenu, matching: find.text('Add tracker…')));
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.text('Add trackers'), findsWidgets);
+    expect(find.text('Tracker URLs'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await _pumpFor(tester, const Duration(milliseconds: 250));
+
     // Peers are shown as a sortable table without selection checkboxes.
     await tester.tap(find.byKey(const ValueKey('details-tab-peers')));
     await tester.pump(const Duration(milliseconds: 200));
     final peersTable = find.byKey(const ValueKey('peers-table'));
     expect(peersTable, findsOneWidget);
     expect(find.textContaining('qBittorrent/5.3.1'), findsWidgets);
+    // Peer list has no header row: no count, Add button or refresh button.
+    expect(find.textContaining('peers connected'), findsNothing);
+    expect(find.byTooltip('Refresh peers'), findsNothing);
     const peerColumnOrder = ['country', 'address', 'port', 'connection', 'flags', 'client', 'progress', 'dl', 'up', 'downloaded', 'uploaded', 'relevance', 'files'];
     const peerHeaderLabels = ['Country', 'Address', 'Port', 'Connection', 'Flags', 'Client', 'Progress', 'Download', 'Upload', 'Downloaded', 'Uploaded', 'Relevance', 'Files'];
     for (var i = 0; i < peerColumnOrder.length; i++) {
@@ -503,7 +811,29 @@ void main() {
     );
     expect(peerAddressText, findsWidgets);
     expect(tester.widget<Text>(peerAddressText.first).style?.fontWeight, FontWeight.w400);
-    expect(tester.widget<Text>(peerAddressText.first).style?.fontFamily, 'Menlo');
+    expect(tester.widget<Text>(peerAddressText.first).style?.fontFamily, isNull);
+
+    // Right-clicking a peer header opens the checkbox column menu; every peer
+    // column can be toggled and the change persists.
+    await _rightClick(tester, find.byKey(const ValueKey('peers-header-port')));
+    final peerColumnMenu = find.byKey(const ValueKey('app-context-menu'));
+    expect(peerColumnMenu, findsOneWidget);
+    for (final label in peerHeaderLabels) {
+      expect(find.descendant(of: peerColumnMenu, matching: find.text(label)), findsOneWidget, reason: 'peer column menu $label');
+    }
+    expect(find.descendant(of: peerColumnMenu, matching: find.byIcon(Icons.check_box_rounded)), findsWidgets);
+    await tester.tap(find.descendant(of: peerColumnMenu, matching: find.text('Client')));
+    await _pumpFor(tester, const Duration(milliseconds: 250));
+    expect(peerColumnMenu, findsNothing);
+    expect(find.byKey(const ValueKey('peers-header-client')), findsNothing);
+    expect(container.read(settingsProvider).visibleColumnsByTable['peers'], isNot(contains('client')));
+    await _rightClick(tester, find.byKey(const ValueKey('peers-header-country')));
+    expect(peerColumnMenu, findsOneWidget);
+    await tester.tap(find.descendant(of: peerColumnMenu, matching: find.text('Client')));
+    await _pumpFor(tester, const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('peers-header-client')), findsOneWidget);
+    expect(container.read(settingsProvider).visibleColumnsByTable['peers'], contains('client'));
+
     // Peer actions live in the right-click menu; multi-selection is inherited
     // from the shared table and offers a bulk ban entry.
     expect(find.byTooltip('Ban this peer on the server'), findsNothing);
@@ -513,6 +843,7 @@ void main() {
     await _rightClick(tester, find.byKey(const ValueKey('peers-row-1')));
     expect(find.byKey(const ValueKey('app-context-menu')), findsOneWidget);
     expect(find.text('Copy address'), findsOneWidget);
+    expect(find.text('Add peers…'), findsOneWidget);
     expect(find.textContaining('Ban 2 selected peers'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _pumpFor(tester, const Duration(milliseconds: 200));
@@ -535,6 +866,17 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 200));
     expect(menuFinder, findsNothing);
 
+    // Right-clicking blank space below the peer rows opens the Add peers menu.
+    final peersRect = tester.getRect(peersTable);
+    await _rightClickAt(tester, Offset(peersRect.center.dx, peersRect.bottom - 40));
+    expect(menuFinder, findsOneWidget);
+    expect(find.descendant(of: menuFinder, matching: find.text('Add peers…')), findsOneWidget);
+    await tester.tap(find.descendant(of: menuFinder, matching: find.text('Add peers…')));
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.text('Peer addresses'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await _pumpFor(tester, const Duration(milliseconds: 250));
+
     // Sorting works on the Port column.
     await tester.tap(find.byKey(const ValueKey('peers-header-port')));
     await tester.pump(const Duration(milliseconds: 150));
@@ -546,13 +888,37 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('details-tab-web-seeds')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('No web seeds'), findsOneWidget);
+    // Web seeds use the shared table without an inline add row; the empty area
+    // is right-clickable to add web seeds.
+    expect(find.text('Add web seed URLs (http:// or https://)'), findsNothing);
+    expect(find.byKey(const ValueKey('web-seeds-table')), findsOneWidget);
+    final webSeedsRect = tester.getRect(find.byKey(const ValueKey('web-seeds-table')));
+    await _rightClickAt(tester, webSeedsRect.center);
+    final webSeedMenu = find.byKey(const ValueKey('app-context-menu'));
+    expect(webSeedMenu, findsOneWidget);
+    expect(find.descendant(of: webSeedMenu, matching: find.text('Add web seed…')), findsOneWidget);
+    await tester.tap(find.descendant(of: webSeedMenu, matching: find.text('Add web seed…')));
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.text('Add web seeds'), findsWidgets);
+    expect(find.text('Web seed URLs'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'https://mirror.example/ubuntu.iso');
+    await tester.tap(find.text('Add web seeds').last);
+    await _pumpFor(tester, const Duration(milliseconds: 600));
+    expect(find.text('No web seeds'), findsNothing);
+    expect(find.text('https://mirror.example/ubuntu.iso'), findsOneWidget);
+    // Row context menu offers Copy URL, Add web seed… and Remove web seed.
+    await _rightClick(tester, find.byKey(const ValueKey('web-seeds-row-0')));
+    expect(find.descendant(of: webSeedMenu, matching: find.text('Copy URL')), findsOneWidget);
+    expect(find.descendant(of: webSeedMenu, matching: find.text('Add web seed…')), findsOneWidget);
+    expect(find.descendant(of: webSeedMenu, matching: find.text('Remove web seed')), findsOneWidget);
+    await tester.tap(find.descendant(of: webSeedMenu, matching: find.text('Remove web seed')));
+    await _pumpFor(tester, const Duration(milliseconds: 600));
+    expect(find.text('No web seeds'), findsOneWidget);
 
     // Close details, select a torrent and stop it via the toolbar.
     await tester.tap(find.byTooltip('Close details'));
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('Piece map'), findsNothing);
-    expect(find.byKey(const ValueKey('toolbar-active-indicator')), findsNothing);
-    expect(tester.widget<Material>(detailsMaterial).color, Colors.transparent);
 
     // Reopen with a double click, then verify Esc dismisses the overlay.
     await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
@@ -560,11 +926,9 @@ void main() {
     await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('details-overlay')), findsOneWidget);
-    expect(find.byKey(const ValueKey('toolbar-active-indicator')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byKey(const ValueKey('details-overlay')), findsNothing);
-    expect(find.byKey(const ValueKey('toolbar-active-indicator')), findsNothing);
 
     // Double-clicking the same selected torrent again closes the details
     // drawer; double-clicking a different torrent switches to it instead.
@@ -581,7 +945,6 @@ void main() {
     expect(find.byKey(const ValueKey('details-overlay')), findsOneWidget);
     await doubleClick(ubuntuName);
     expect(find.byKey(const ValueKey('details-overlay')), findsNothing);
-    expect(find.byKey(const ValueKey('toolbar-active-indicator')), findsNothing);
     expect(container.read(sessionProvider).focusedTorrent?.name, ubuntuName);
 
     await doubleClick(ubuntuName);
@@ -595,7 +958,7 @@ void main() {
 
     await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Stop'));
+    await tester.tap(find.byKey(const ValueKey('toolbar-stop')));
     await _pumpFor(tester, const Duration(milliseconds: 2200));
     final inspector = QbtClient(profile: profile, secret: const SecretBundle(password: 'adminadmin'));
     Map<String, dynamic> state = {};
@@ -608,7 +971,7 @@ void main() {
     expect(torrent['state'], 'stoppedDL');
 
     // Add a magnet through the dialog.
-    await tester.tap(find.text('Add torrent'));
+    await tester.tap(find.byKey(const ValueKey('toolbar-add')));
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Add torrents'), findsOneWidget);
     final magnetField = find.byWidgetPredicate((w) => w is TextField && (w.decoration?.hintText ?? '').contains('magnet:?xt=urn:btih'));
@@ -623,7 +986,7 @@ void main() {
     // Remove that torrent (without deleting files) through the confirmation dialog.
     await tester.tap(find.text('Widget Magnet'));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Remove'));
+    await tester.tap(find.byKey(const ValueKey('toolbar-remove')));
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Remove this torrent?'), findsOneWidget);
     await tester.tap(find.text('Remove torrent'));
@@ -666,6 +1029,9 @@ void main() {
 
     // Search page: run a search, see results, and send one to qBittorrent.
     await tester.tap(find.byIcon(Icons.manage_search_rounded).first);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('toolbar-add')), findsNothing);
+    expect(find.byKey(const ValueKey('toolbar-filters-toggle')), findsNothing);
     await _pumpUntil(tester, find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Search for a torrent…'));
     final searchInput = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Search for a torrent…');
     await tester.enterText(searchInput, 'ubuntu');
@@ -693,15 +1059,52 @@ void main() {
     await tester.tap(find.byIcon(Icons.receipt_long_outlined).first);
     await _pumpUntil(tester, find.text('qBittorrent v5.3.1 started'));
     expect(find.textContaining('qBittorrent is trying to listen'), findsOneWidget);
+    // Execution log uses the shared AppDataTable with sortable headers.
+    final logTable = find.byKey(const ValueKey('log-table'));
+    expect(logTable, findsOneWidget);
+    for (final id in ['time', 'level', 'message']) {
+      expect(find.byKey(ValueKey('log-main-header-$id')), findsOneWidget, reason: 'log header $id');
+    }
+    expect(tester.getSize(find.byKey(const ValueKey('log-main-row-0'))).height, closeTo(32, 0.01));
+    expect(find.descendant(of: logTable, matching: find.byIcon(Icons.arrow_downward_rounded)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('log-main-header-level')));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.descendant(of: logTable, matching: find.byIcon(Icons.arrow_upward_rounded)), findsOneWidget);
+    final logRows = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('log-main-row-'));
+    final logTexts = tester.widgetList<Text>(find.descendant(of: logRows, matching: find.byType(Text)));
+    expect(logTexts, isNotEmpty);
+    for (final text in logTexts) {
+      expect(text.style?.fontWeight ?? FontWeight.w400, FontWeight.w400, reason: 'log value "${text.data}"');
+    }
     await tester.tap(find.text('Blocked IPs'));
     await _pumpFor(tester, const Duration(milliseconds: 300));
     expect(find.text('198.51.100.100'), findsOneWidget);
+    final peerLogTable = find.byKey(const ValueKey('log-peers-table'));
+    expect(peerLogTable, findsOneWidget);
+    for (final id in ['time', 'ip', 'reason']) {
+      expect(find.byKey(ValueKey('log-peers-header-$id')), findsOneWidget, reason: 'blocked peer header $id');
+    }
+    expect(tester.getSize(find.byKey(const ValueKey('log-peers-row-0'))).height, closeTo(32, 0.01));
+    final blockedIpText = tester.widget<Text>(find.descendant(of: peerLogTable, matching: find.text('198.51.100.100')));
+    expect(blockedIpText.style?.fontWeight, FontWeight.w400);
+    final peerLogRows = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('log-peers-row-'));
+    final peerLogTexts = tester.widgetList<Text>(find.descendant(of: peerLogRows, matching: find.byType(Text)));
+    expect(peerLogTexts, isNotEmpty);
+    for (final text in peerLogTexts) {
+      expect(text.style?.fontWeight ?? FontWeight.w400, FontWeight.w400, reason: 'blocked peer value "${text.data}"');
+    }
 
     // Preferences page: loads server values and saves a changed scalar.
-    await tester.tap(find.text('Options'));
+    await tester.tap(find.byKey(const ValueKey('rail-options')));
     await _pumpUntil(tester, find.text('Default save path'));
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(find.text('Add torrents in stopped state'), findsWidgets);
+    // Setting counts are removed from both the tab sidebars and content headers.
+    expect(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+ settings$').hasMatch(w.data ?? '')), findsNothing);
+    final behaviorTab = find.byKey(const ValueKey('options-tab-behavior'));
+    expect(find.descendant(of: behaviorTab, matching: find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+$').hasMatch(w.data ?? ''))), findsNothing);
+    final appSidebarTab = find.byKey(const ValueKey('options-tab-app'));
+    expect(find.descendant(of: appSidebarTab, matching: find.text('Local')), findsNothing);
     // Switch to the Speed tab and edit a field, then save.
     await tester.tap(find.text('Speed'));
     await _pumpFor(tester, const Duration(milliseconds: 300));
@@ -729,6 +1132,12 @@ void main() {
     expect(find.text('Alternate row colors'), findsOneWidget);
     expect(find.text('Confirm before removing torrents'), findsOneWidget);
     expect(find.text('vTorrent'), findsWidgets);
+    expect(find.byKey(const ValueKey('options-vtorrent-logo')), findsOneWidget);
+    expect(find.descendant(of: appSidebarTab, matching: find.byType(VTorrentLogo)), findsOneWidget);
+    // The vTorrent tab keeps its content pill but uses OS-agnostic wording.
+    expect(find.text('Local · this machine'), findsOneWidget);
+    expect(find.textContaining('stored on this machine'), findsOneWidget);
+    expect(find.textContaining('this Mac'), findsNothing);
 
     // Every vTorrent setting uses the server-style label-left / control-right
     // row: all controls occupy the same 250 px right-hand column.
@@ -796,6 +1205,8 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(find.text('About vTorrent'), findsOneWidget);
     expect(find.textContaining('qBittorrent'), findsWidgets);
+    expect(find.byKey(const ValueKey('about-dialog-logo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('about-logo')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 50));
@@ -960,6 +1371,9 @@ void main() {
     expect(container.read(settingsProvider).sortField, 'name');
     expect(container.read(settingsProvider).sortAscending, isTrue);
     expect(find.descendant(of: table, matching: find.byIcon(Icons.arrow_upward_rounded)), findsOneWidget);
+    final activeNameText = tester.widget<Text>(find.descendant(of: nameHeader, matching: find.byType(Text)));
+    expect(activeNameText.style?.fontSize, 12.5);
+    expect(activeNameText.style?.fontWeight, FontWeight.w600);
 
     // Dragging the right-edge resize handle still resizes the column.
     final widthBefore = tester.getSize(sizeHeader).width;
@@ -969,6 +1383,121 @@ void main() {
     final widthAfter = tester.getSize(sizeHeader).width;
     expect(widthAfter, greaterThan(widthBefore + 20));
     expect(container.read(settingsProvider).columnWidths['size'], closeTo(widthAfter, 0.5));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+  });
+
+  testWidgets('files tab: folder tree, skip checkboxes, search and context menu', (tester) async {
+    _setDesktopSurface(tester);
+    final profile = Profile(id: 'home', name: 'Home server', baseUrl: 'http://127.0.0.1:$port', username: 'admin');
+    final secrets = MemorySecretStore();
+    await secrets.write(profile.id, const SecretBundle(password: 'adminadmin'));
+    final boot = await _bootstrap([profile], AppSettings(lastProfileId: profile.id), secrets);
+
+    await tester.pumpWidget(ProviderScope(overrides: [bootstrapProvider.overrideWithValue(boot)], child: const VTorrentApp()));
+    await _pumpUntil(tester, find.text('ubuntu-24.04.3-desktop-amd64.iso'));
+    await _pumpFor(tester, const Duration(milliseconds: 400));
+
+    const dune = 'Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX';
+    final duneRow = find.descendant(of: find.byKey(const ValueKey('transfers-table')), matching: find.text(dune));
+    await tester.tap(duneRow);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(duneRow);
+    await _pumpFor(tester, const Duration(milliseconds: 800));
+    await tester.tap(find.byKey(const ValueKey('details-tab-files')));
+    await _pumpFor(tester, const Duration(milliseconds: 900));
+
+    final filesTable = find.byKey(const ValueKey('files-table'));
+    expect(filesTable, findsOneWidget);
+    for (final id in ['skip', 'name', 'size', 'progress', 'priority']) {
+      expect(find.byKey(ValueKey('files-header-$id')), findsOneWidget, reason: 'files header $id');
+    }
+    expect(find.byTooltip('Reload files'), findsNothing);
+    expect(find.descendant(of: find.byKey(const ValueKey('details-panel')), matching: find.textContaining('·')), findsNothing); // no total-size suffix in the files header
+    expect(find.byKey(const ValueKey('file-search')), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('files-row-0'))).height, closeTo(40, 0.01));
+
+    // Folder and child files are rendered as a tree.
+    final folderPath = dune;
+    expect(find.text('video.mkv'), findsOneWidget);
+    expect(find.text('audio.flac'), findsOneWidget);
+    final expandFolder = find.byKey(ValueKey('file-expand-$folderPath'));
+    expect(expandFolder, findsOneWidget);
+    await tester.tap(expandFolder);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('video.mkv'), findsNothing);
+    await tester.tap(expandFolder);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('video.mkv'), findsOneWidget);
+
+    // Folder checkbox skips / includes all descendants; a mixed selection shows
+    // the indeterminate checkbox on the folder.
+    final folderCheck = find.byKey(ValueKey('file-check-$folderPath'));
+    expect(find.descendant(of: folderCheck, matching: find.byIcon(Icons.check_box_rounded)), findsOneWidget);
+    await tester.tap(folderCheck);
+    await _pumpFor(tester, const Duration(milliseconds: 800));
+    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.check_box_outline_blank_rounded)), findsOneWidget);
+    expect(find.text('Skip'), findsWidgets);
+    await tester.tap(find.byKey(ValueKey('file-check-$folderPath')));
+    await _pumpFor(tester, const Duration(milliseconds: 800));
+    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.check_box_rounded)), findsOneWidget);
+    final videoCheck = find.byKey(ValueKey('file-check-$folderPath/video.mkv'));
+    expect(videoCheck, findsOneWidget);
+    await tester.tap(videoCheck);
+    await _pumpFor(tester, const Duration(milliseconds: 800));
+    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.indeterminate_check_box_rounded)), findsOneWidget);
+
+    // File context menu: priority check-items, download, rename.
+    await _rightClick(tester, find.text('video.mkv'));
+    final fileMenu = find.byKey(const ValueKey('app-context-menu'));
+    expect(fileMenu, findsOneWidget);
+    for (final label in ['Skip', 'Normal', 'High', 'Maximum', 'Download completed file…', 'Rename file…']) {
+      expect(find.descendant(of: fileMenu, matching: find.text(label)), findsOneWidget, reason: 'file menu $label');
+    }
+    await tester.tap(find.descendant(of: fileMenu, matching: find.text('High')));
+    await _pumpFor(tester, const Duration(milliseconds: 800));
+    expect(find.text('High'), findsOneWidget);
+
+    // Folder context menu offers Rename folder… and priority items.
+    await _rightClick(tester, find.text(dune).last);
+    final folderMenu = find.byKey(const ValueKey('app-context-menu'));
+    expect(folderMenu, findsOneWidget);
+    expect(find.descendant(of: folderMenu, matching: find.text('Rename folder…')), findsOneWidget);
+    expect(find.descendant(of: folderMenu, matching: find.text('Download completed file…')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _pumpFor(tester, const Duration(milliseconds: 200));
+
+    // File search filters the tree while keeping ancestor folders; count updates.
+    await tester.enterText(find.byKey(const ValueKey('file-search')), 'video');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('video.mkv'), findsOneWidget);
+    expect(find.text('audio.flac'), findsNothing);
+    expect(find.descendant(of: filesTable, matching: find.text(dune)), findsOneWidget);
+    expect(find.text('1 file'), findsOneWidget);
+    // The clear button is a compact 22×22 control inset inside the 30px
+    // search field so its hover overlay never touches the field border.
+    final clearSearch = find.byKey(const ValueKey('file-search-clear'));
+    expect(clearSearch, findsOneWidget);
+    expect(tester.getSize(clearSearch).width, closeTo(22, 0.01));
+    expect(tester.getSize(clearSearch).height, closeTo(22, 0.01));
+    final searchRect = tester.getRect(find.byKey(const ValueKey('file-search')));
+    final clearRect = tester.getRect(clearSearch);
+    expect(clearRect.top, greaterThan(searchRect.top + 2));
+    expect(clearRect.bottom, lessThan(searchRect.bottom - 2));
+    expect(clearRect.right, lessThan(searchRect.right - 2));
+    expect(clearRect.left, greaterThan(searchRect.left));
+    await tester.tap(clearSearch);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('audio.flac'), findsOneWidget);
+
+    // Rename file dialog can be opened from the context menu.
+    await _rightClick(tester, find.text('video.mkv'));
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('app-context-menu')), matching: find.text('Rename file…')));
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.text('Rename file'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await _pumpFor(tester, const Duration(milliseconds: 250));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await _pumpFor(tester, const Duration(milliseconds: 300));

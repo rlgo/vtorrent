@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/errors.dart';
@@ -104,6 +105,34 @@ class ProfilesController extends Notifier<List<Profile>> {
 
 enum SessionStatus { disconnected, connecting, connected, reconnecting, failed }
 
+/// Global and alternative transfer speed limits, in bytes per second.
+@immutable
+class SpeedLimits {
+  const SpeedLimits({this.dlLimit = 0, this.upLimit = 0, this.altDlLimit = 0, this.altUpLimit = 0});
+
+  factory SpeedLimits.fromApi(Map<String, dynamic> raw) {
+    int read(String key) => (raw[key] as num?)?.toInt() ?? 0;
+    return SpeedLimits(
+      dlLimit: read('dl_limit'),
+      upLimit: read('up_limit'),
+      altDlLimit: read('alt_dl_limit'),
+      altUpLimit: read('alt_up_limit'),
+    );
+  }
+
+  final int dlLimit;
+  final int upLimit;
+  final int altDlLimit;
+  final int altUpLimit;
+
+  SpeedLimits copyWith({int? dlLimit, int? upLimit, int? altDlLimit, int? altUpLimit}) => SpeedLimits(
+        dlLimit: dlLimit ?? this.dlLimit,
+        upLimit: upLimit ?? this.upLimit,
+        altDlLimit: altDlLimit ?? this.altDlLimit,
+        altUpLimit: altUpLimit ?? this.altUpLimit,
+      );
+}
+
 class SessionState {
   const SessionState({
     this.status = SessionStatus.disconnected,
@@ -118,6 +147,7 @@ class SessionState {
     this.lastSync,
     this.speedHistory = const [],
     this.consecutiveFailures = 0,
+    this.speedLimits = const SpeedLimits(),
   });
 
   final SessionStatus status;
@@ -132,6 +162,7 @@ class SessionState {
   final DateTime? lastSync;
   final List<SpeedSample> speedHistory;
   final int consecutiveFailures;
+  final SpeedLimits speedLimits;
 
   bool get isConnected => status == SessionStatus.connected;
   bool get isBusy => status == SessionStatus.connecting;
@@ -156,6 +187,7 @@ class SessionState {
     DateTime? lastSync,
     List<SpeedSample>? speedHistory,
     int? consecutiveFailures,
+    SpeedLimits? speedLimits,
   }) {
     return SessionState(
       status: status ?? this.status,
@@ -170,11 +202,85 @@ class SessionState {
       lastSync: lastSync ?? this.lastSync,
       speedHistory: speedHistory ?? this.speedHistory,
       consecutiveFailures: consecutiveFailures ?? this.consecutiveFailures,
+      speedLimits: speedLimits ?? this.speedLimits,
     );
   }
 }
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+/// Filter and search state for the Transfers page. Lifted out of the page so
+/// the merged main top bar can drive the same filters.
+@immutable
+class TransfersUiState {
+  const TransfersUiState({
+    this.query = '',
+    this.status = 'all',
+    this.category,
+    this.tag,
+    this.tracker,
+  });
+
+  final String query;
+  final String status;
+  final String? category;
+  final String? tag;
+  final String? tracker;
+
+  int get activeFilterCount =>
+      (status != 'all' ? 1 : 0) +
+      (category != null ? 1 : 0) +
+      (tag != null ? 1 : 0) +
+      (tracker != null ? 1 : 0) +
+      (query.trim().isNotEmpty ? 1 : 0);
+
+  bool get hasActiveFilter => activeFilterCount > 0;
+
+  TransfersUiState copyWith({
+    String? query,
+    String? status,
+    String? category,
+    bool clearCategory = false,
+    String? tag,
+    bool clearTag = false,
+    String? tracker,
+    bool clearTracker = false,
+  }) {
+    return TransfersUiState(
+      query: query ?? this.query,
+      status: status ?? this.status,
+      category: clearCategory ? null : (category ?? this.category),
+      tag: clearTag ? null : (tag ?? this.tag),
+      tracker: clearTracker ? null : (tracker ?? this.tracker),
+    );
+  }
+}
+
+class TransfersUiController extends Notifier<TransfersUiState> {
+  @override
+  TransfersUiState build() => const TransfersUiState();
+
+  void setQuery(String value) => state = state.copyWith(query: value);
+
+  void setStatus(String value) => state = state.copyWith(status: value);
+
+  void toggleCategory(String value) {
+    state = state.category == value ? state.copyWith(clearCategory: true) : state.copyWith(category: value);
+  }
+
+  void toggleTag(String value) {
+    state = state.tag == value ? state.copyWith(clearTag: true) : state.copyWith(tag: value);
+  }
+
+  void toggleTracker(String value) {
+    state = state.tracker == value ? state.copyWith(clearTracker: true) : state.copyWith(tracker: value);
+  }
+
+  void clearFilters() => state = const TransfersUiState();
+}
+
+final transfersUiProvider = NotifierProvider<TransfersUiController, TransfersUiState>(TransfersUiController.new);
+
 
 class SessionController extends Notifier<SessionState> {
   AppBootstrap get _boot => ref.read(bootstrapProvider);
@@ -244,6 +350,9 @@ class SessionController extends Notifier<SessionState> {
         );
       }
       final data = await client.syncMainData(0);
+      final limits = SpeedLimits.fromApi(
+        await client.getSpeedLimits().catchError((_) => <String, dynamic>{}),
+      );
       if (generation != _generation) {
         client.close();
         return;
@@ -258,6 +367,7 @@ class SessionController extends Notifier<SessionState> {
         sync: sync,
         lastSync: now,
         speedHistory: [SpeedSample(now, sync.serverState.dlInfoSpeed, sync.serverState.upInfoSpeed)],
+        speedLimits: limits,
       );
       ref.read(settingsProvider.notifier).patch((s) => s.copyWith(lastProfileId: profile.id));
       _scheduleNext(_interval);
@@ -392,6 +502,12 @@ class SessionController extends Notifier<SessionState> {
     final result = await action(client);
     requestSync();
     return result;
+  }
+
+  /// Keeps the cached speed limits in sync after saving them from the dialog.
+  void updateSpeedLimits(SpeedLimits limits) {
+    if (state.client == null) return;
+    state = state.copyWith(speedLimits: limits);
   }
 
   // ---------------------------------------------------------------------------

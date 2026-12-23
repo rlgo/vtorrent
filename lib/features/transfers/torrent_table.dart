@@ -11,7 +11,6 @@ class TorrentColumnSpec {
     required this.label,
     required this.defaultWidth,
     this.minWidth = 56,
-    this.optional = false,
     this.numeric = false,
     this.tooltip,
   });
@@ -20,7 +19,6 @@ class TorrentColumnSpec {
   final String label;
   final double defaultWidth;
   final double minWidth;
-  final bool optional;
   final bool numeric;
   final String? tooltip;
 }
@@ -35,13 +33,13 @@ const kTorrentColumns = <TorrentColumnSpec>[
   TorrentColumnSpec(id: 'dlspeed', label: 'Down', defaultWidth: 86, minWidth: 70, numeric: true),
   TorrentColumnSpec(id: 'upspeed', label: 'Up', defaultWidth: 86, minWidth: 70, numeric: true),
   TorrentColumnSpec(id: 'eta', label: 'ETA', defaultWidth: 72, minWidth: 56, numeric: true),
-  TorrentColumnSpec(id: 'ratio', label: 'Ratio', defaultWidth: 48, minWidth: 46, numeric: true),
+  TorrentColumnSpec(id: 'ratio', label: 'Ratio', defaultWidth: 58, minWidth: 52, numeric: true),
   TorrentColumnSpec(id: 'category', label: 'Category', defaultWidth: 104, minWidth: 74),
   TorrentColumnSpec(id: 'tags', label: 'Tags', defaultWidth: 94, minWidth: 66),
-  TorrentColumnSpec(id: 'added_on', label: 'Added', defaultWidth: 88, minWidth: 80, numeric: true, optional: true),
-  TorrentColumnSpec(id: 'completed_on', label: 'Completed', defaultWidth: 94, minWidth: 80, numeric: true, optional: true),
-  TorrentColumnSpec(id: 'tracker', label: 'Tracker', defaultWidth: 150, minWidth: 90, optional: true),
-  TorrentColumnSpec(id: 'save_path', label: 'Save path', defaultWidth: 200, minWidth: 110, optional: true),
+  TorrentColumnSpec(id: 'added_on', label: 'Added', defaultWidth: 88, minWidth: 80, numeric: true),
+  TorrentColumnSpec(id: 'completed_on', label: 'Completed', defaultWidth: 94, minWidth: 80, numeric: true),
+  TorrentColumnSpec(id: 'tracker', label: 'Tracker', defaultWidth: 150, minWidth: 90),
+  TorrentColumnSpec(id: 'save_path', label: 'Save path', defaultWidth: 200, minWidth: 110),
 ];
 
 Color torrentStatusColor(Torrent t, AppPalette palette) {

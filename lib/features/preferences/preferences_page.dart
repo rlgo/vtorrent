@@ -6,6 +6,7 @@ import '../../core/errors.dart';
 import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/logo.dart';
 import '../../data/local_store.dart';
 import '../settings/app_settings_dialog.dart';
 import '../transfers/remote_directory_dialog.dart';
@@ -285,7 +286,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
           decoration: BoxDecoration(color: palette.panel.withValues(alpha: context.isDark ? 0.5 : 0.82), border: Border(bottom: BorderSide(color: palette.border))),
           child: Row(
             children: [
-              Icon(isAppTab ? Icons.swap_vert_rounded : Icons.settings_suggest_outlined, size: 18, color: colors.primary),
+              if (isAppTab) const VTorrentLogo(key: ValueKey('options-vtorrent-logo'), size: 18) else Icon(Icons.settings_suggest_outlined, size: 18, color: colors.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text.rich(
@@ -294,7 +295,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                       TextSpan(text: isAppTab ? 'vTorrent settings' : 'Server preferences', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.onSurface)),
                       TextSpan(
                         text: isAppTab
-                            ? '  ·  stored on this Mac'
+                            ? '  ·  stored on this machine'
                             : '  ·  ${session.profile?.name ?? 'qBittorrent'}${session.capabilities == null ? '' : ' · qBittorrent ${session.capabilities!.appVersion}'}',
                         style: TextStyle(fontSize: 12, color: palette.muted),
                       ),
@@ -386,7 +387,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                           ],
                         ),
                       ),
-                      const Pill('Local · this Mac', dense: true),
+                      const Pill('Local · this machine', dense: true),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -427,7 +428,6 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                         ],
                       ),
                     ),
-                    Pill('${currentTabFields.length} settings', dense: true),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -485,7 +485,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   const SizedBox(height: 14),
                   _InfoNote(
                     icon: Icons.tune_rounded,
-                    text: 'WebUI-only preferences such as theme, alternate row colors, double-click action, confirmations and hide-empty filters belong to vTorrent on this Mac.',
+                    text: 'WebUI-only preferences such as theme, alternate row colors, double-click action, confirmations and hide-empty filters belong to vTorrent on this machine.',
                     action: AppButton(label: 'Open vTorrent settings', variant: AppButtonVariant.ghost, dense: true, onPressed: () => _selectTab('app')),
                   ),
                 ],
@@ -522,8 +522,8 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
       required String label,
       required String subtitle,
       required IconData icon,
+      Widget? iconWidget,
       required bool dirty,
-      required String trailing,
       required VoidCallback onTap,
     }) {
       final active = tab == id;
@@ -540,7 +540,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
               child: Row(
                 children: [
-                  Icon(icon, size: 17, color: active ? colors.primary : palette.muted),
+                  iconWidget ?? Icon(icon, size: 17, color: active ? colors.primary : palette.muted),
                   const SizedBox(width: 9),
                   Expanded(
                     child: Column(
@@ -552,9 +552,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                     ),
                   ),
                   if (dirty)
-                    Container(width: 6, height: 6, decoration: BoxDecoration(color: palette.warning, shape: BoxShape.circle))
-                  else
-                    Text(trailing, style: TextStyle(fontSize: 11, color: palette.muted.withValues(alpha: 0.8))),
+                    Container(width: 6, height: 6, decoration: BoxDecoration(color: palette.warning, shape: BoxShape.circle)),
                 ],
               ),
             ),
@@ -579,7 +577,6 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                     subtitle: serverTab.subtitle,
                     icon: _tabIcon(serverTab.id),
                     dirty: fields.any((f) => f.tab == serverTab.id && _isDirty(f)),
-                    trailing: '${fields.where((f) => f.tab == serverTab.id).length}',
                     onTap: () => _selectTab(serverTab.id),
                   ),
                 Padding(
@@ -600,8 +597,8 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   label: 'vTorrent',
                   subtitle: 'Appearance, confirmations, refresh',
                   icon: Icons.swap_vert_rounded,
+                  iconWidget: const VTorrentLogo(size: 18),
                   dirty: appDirty > 0,
-                  trailing: 'Local',
                   onTap: () => _selectTab('app'),
                 ),
               ],
@@ -611,7 +608,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Text(
               tab == 'app'
-                  ? 'App settings stay on this Mac and apply after saving.'
+                  ? 'App settings stay on this machine and apply after saving.'
                   : 'Only changed fields are sent to qBittorrent when you save.',
               style: TextStyle(fontSize: 11, color: palette.muted, height: 1.35),
             ),

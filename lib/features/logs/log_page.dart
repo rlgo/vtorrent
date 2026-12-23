@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/errors.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
+import '../../data/local_store.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/data_table.dart';
 
 class LogPage extends ConsumerStatefulWidget {
   const LogPage({super.key});
@@ -17,6 +19,10 @@ class LogPage extends ConsumerStatefulWidget {
 }
 
 class _LogPageState extends ConsumerState<LogPage> {
+  static const _mainOrder = ['time', 'level', 'message'];
+  static const _peerOrder = ['time', 'ip', 'reason'];
+  static const _maxEntries = 3000;
+
   int _tab = 0;
   final _filter = TextEditingController();
   final _main = <int, Map<String, dynamic>>{};
@@ -31,9 +37,21 @@ class _LogPageState extends ConsumerState<LogPage> {
   int _generation = 0;
   bool _autoRefresh = true;
 
+  TableSelection _mainSelection = TableSelection.empty;
+  TableSelection _peerSelection = TableSelection.empty;
+  String _mainSort = 'time';
+  bool _mainSortAscending = false;
+  String _peerSort = 'time';
+  bool _peerSortAscending = false;
+  Map<String, double> _mainWidths = {};
+  Map<String, double> _peerWidths = {};
+
   @override
   void initState() {
     super.initState();
+    final savedWidths = ref.read(settingsProvider).detailColumnWidths;
+    _mainWidths = {...?savedWidths['log-main']};
+    _peerWidths = {...?savedWidths['log-peers']};
     _reload();
     _timer = Timer.periodic(const Duration(seconds: 2), (_) {
       if (mounted && _autoRefresh) _poll();
@@ -52,6 +70,13 @@ class _LogPageState extends ConsumerState<LogPage> {
     return {_level!};
   }
 
+  String _mainKey(Map<String, dynamic> entry) => '${(entry['id'] as num?)?.toInt() ?? 0}';
+
+  String _peerKey(Map<String, dynamic> entry) {
+    final ts = (entry['timestamp'] as num?)?.toInt() ?? 0;
+    return '$ts|${entry['ip']}|${entry['reason']}';
+  }
+
   Future<void> _reload() async {
     _generation++;
     final gen = _generation;
@@ -63,6 +88,8 @@ class _LogPageState extends ConsumerState<LogPage> {
     _peers.clear();
     _lastMainId = -1;
     _lastPeerKey = -1;
+    _mainSelection = TableSelection.empty;
+    _peerSelection = TableSelection.empty;
     try {
       final client = ref.read(clientProvider)!;
       final mainLogs = await client.mainLog(lastKnownId: -1, levels: _levels);
@@ -76,8 +103,7 @@ class _LogPageState extends ConsumerState<LogPage> {
         }
         for (final entry in peerLogs) {
           final ts = (entry['timestamp'] as num?)?.toInt() ?? 0;
-          final key = '$ts|${entry['ip']}|${entry['reason']}';
-          _peers[key] = entry;
+          _peers['$ts|${entry['ip']}|${entry['reason']}'] = entry;
           if (ts > _lastPeerKey) _lastPeerKey = ts;
         }
         _loading = false;
@@ -108,6 +134,7 @@ class _LogPageState extends ConsumerState<LogPage> {
               _main[id] = entry;
               if (id > _lastMainId) _lastMainId = id;
             }
+            _mainSelection = _mainSelection.prune(_main.keys.map((id) => '$id'));
           });
         }
       } else {
@@ -120,6 +147,7 @@ class _LogPageState extends ConsumerState<LogPage> {
               _peers['$ts|${entry['ip']}|${entry['reason']}'] = entry;
               if (ts > _lastPeerKey) _lastPeerKey = ts;
             }
+            _peerSelection = _peerSelection.prune(_peers.keys);
           });
         }
       }
@@ -153,16 +181,227 @@ class _LogPageState extends ConsumerState<LogPage> {
         _ => palette.muted,
       };
 
+  // ---------------------------------------------------------------------------
+  // Sorting, sizing, ordering and selection for the two log tables
+  // ---------------------------------------------------------------------------
+
+  void _onMainSort(String id) {
+    setState(() {
+      if (_mainSort == id) {
+        _mainSortAscending = !_mainSortAscending;
+      } else {
+        _mainSort = id;
+        _mainSortAscending = id != 'time';
+      }
+    });
+  }
+
+  void _onPeerSort(String id) {
+    setState(() {
+      if (_peerSort == id) {
+        _peerSortAscending = !_peerSortAscending;
+      } else {
+        _peerSort = id;
+        _peerSortAscending = id != 'time';
+      }
+    });
+  }
+
+  void _onLogResize(String tableId, String id, double newWidth) {
+    setState(() {
+      if (tableId == 'log-main') {
+        _mainWidths[id] = newWidth;
+      } else {
+        _peerWidths[id] = newWidth;
+      }
+    });
+  }
+
+  void _persistLogWidths(String tableId) {
+    final widths = Map<String, double>.from(tableId == 'log-main' ? _mainWidths : _peerWidths);
+    ref.read(settingsProvider.notifier).patch((s) {
+      final next = {...s.detailColumnWidths};
+      next[tableId] = widths;
+      return s.copyWith(detailColumnWidths: next);
+    });
+  }
+
+  void _onLogReorder(String tableId, List<String> defaults, String fromId, String targetId, bool insertAfter) {
+    final current = resolveColumnOrder(defaults, ref.read(settingsProvider).columnOrder[tableId]);
+    final ids = [...current]..remove(fromId);
+    final index = ids.indexOf(targetId);
+    if (index < 0) return;
+    ids.insert(insertAfter ? index + 1 : index, fromId);
+    ref.read(settingsProvider.notifier).patch((s) {
+      final next = {...s.columnOrder};
+      next[tableId] = ids;
+      return s.copyWith(columnOrder: next);
+    });
+  }
+
+  List<AppContextMenuEntry> _mainContextMenu(String key) {
+    final entry = _main.values.where((e) => _mainKey(e) == key).firstOrNull;
+    if (entry == null) return const [];
+    setState(() => _mainSelection = _mainSelection.selectOnly(key));
+    final ts = Fmt.dateTime((entry['timestamp'] as num?)?.toInt());
+    final level = _levelName((entry['type'] as num?)?.toInt() ?? 1);
+    final message = (entry['message'] ?? '').toString();
+    return [
+      AppContextMenuItem(
+        label: 'Copy message',
+        icon: Icons.copy_rounded,
+        enabled: message.isNotEmpty,
+        onSelected: message.isEmpty ? null : () => copyToClipboard(context, message, message: 'Log message copied'),
+      ),
+      AppContextMenuItem(
+        label: 'Copy row',
+        icon: Icons.content_copy_rounded,
+        onSelected: () => copyToClipboard(context, '$ts [$level] $message', message: 'Log row copied'),
+      ),
+    ];
+  }
+
+  List<AppContextMenuEntry> _peerContextMenu(String key) {
+    final entry = _peers.values.where((e) => _peerKey(e) == key).firstOrNull;
+    if (entry == null) return const [];
+    setState(() => _peerSelection = _peerSelection.selectOnly(key));
+    final ts = Fmt.dateTime((entry['timestamp'] as num?)?.toInt());
+    final ip = (entry['ip'] ?? '').toString();
+    final reason = (entry['reason'] ?? 'Blocked').toString();
+    return [
+      AppContextMenuItem(
+        label: 'Copy IP address',
+        icon: Icons.copy_rounded,
+        enabled: ip.isNotEmpty,
+        onSelected: ip.isEmpty ? null : () => copyToClipboard(context, ip, message: 'IP address copied'),
+      ),
+      AppContextMenuItem(
+        label: 'Copy row',
+        icon: Icons.content_copy_rounded,
+        onSelected: () => copyToClipboard(context, '$ts $ip $reason', message: 'Log row copied'),
+      ),
+    ];
+  }
+
+  List<AppTableColumn<Map<String, dynamic>>> _mainColumns(BuildContext context) {
+    final palette = context.palette;
+    final colors = context.colors;
+    return [
+      AppTableColumn<Map<String, dynamic>>(
+        id: 'time',
+        label: 'Time',
+        width: 172,
+        sortValue: (e) => (e['timestamp'] as num?)?.toInt() ?? 0,
+        cell: (context, e) => Text(
+          Fmt.dateTime((e['timestamp'] as num?)?.toInt()),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11.5, fontFamily: 'Menlo', fontWeight: FontWeight.w400, color: palette.muted),
+        ),
+      ),
+      AppTableColumn<Map<String, dynamic>>(
+        id: 'level',
+        label: 'Level',
+        width: 96,
+        sortValue: (e) => (e['type'] as num?)?.toInt() ?? 0,
+        cell: (context, e) {
+          final type = (e['type'] as num?)?.toInt() ?? 1;
+          final color = _levelColor(type, palette);
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(4)),
+            child: Text(
+              _levelName(type),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w400, letterSpacing: 0.3, color: color),
+            ),
+          );
+        },
+      ),
+      AppTableColumn<Map<String, dynamic>>(
+        id: 'message',
+        label: 'Message',
+        flex: 1,
+        minWidth: 240,
+        sortValue: (e) => (e['message'] ?? '').toString().toLowerCase(),
+        cell: (context, e) {
+          final message = (e['message'] ?? '').toString();
+          return Tooltip(
+            message: message,
+            waitDuration: const Duration(milliseconds: 800),
+            child: Text(
+              message,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontFamily: 'Menlo', fontWeight: FontWeight.w400, color: colors.onSurface.withValues(alpha: 0.9)),
+            ),
+          );
+        },
+      ),
+    ];
+  }
+
+  List<AppTableColumn<Map<String, dynamic>>> _peerColumns(BuildContext context) {
+    final colors = context.colors;
+    return [
+      AppTableColumn<Map<String, dynamic>>(
+        id: 'time',
+        label: 'Time',
+        width: 172,
+        sortValue: (e) => (e['timestamp'] as num?)?.toInt() ?? 0,
+        cell: (context, e) {
+          final palette = context.palette;
+          return Text(
+            Fmt.dateTime((e['timestamp'] as num?)?.toInt()),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11.5, fontFamily: 'Menlo', fontWeight: FontWeight.w400, color: palette.muted),
+          );
+        },
+      ),
+      AppTableColumn<Map<String, dynamic>>(
+        id: 'ip',
+        label: 'IP Address',
+        width: 164,
+        sortValue: (e) => (e['ip'] ?? '').toString().toLowerCase(),
+        cell: (context, e) => Text(
+          (e['ip'] ?? '').toString(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, fontFamily: 'Menlo', fontWeight: FontWeight.w400, color: colors.onSurface),
+        ),
+      ),
+      AppTableColumn<Map<String, dynamic>>(
+        id: 'reason',
+        label: 'Reason',
+        flex: 1,
+        minWidth: 220,
+        sortValue: (e) => (e['reason'] ?? 'Blocked').toString().toLowerCase(),
+        cell: (context, e) => Text(
+          (e['reason'] ?? 'Blocked').toString(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: colors.onSurface.withValues(alpha: 0.9)),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final settings = ref.watch(settingsProvider);
     final query = _filter.text.trim().toLowerCase();
-    final mainEntries = _main.values.where((e) => (e['message'] ?? '').toString().toLowerCase().contains(query)).toList()
-      ..sort((a, b) => ((b['id'] as num?) ?? 0).compareTo((a['id'] as num?) ?? 0));
-    final peerEntries = _peers.values.where((e) => '${e['ip']} ${e['reason']}'.toLowerCase().contains(query)).toList()
-      ..sort((a, b) => ((b['timestamp'] as num?) ?? 0).compareTo((a['timestamp'] as num?) ?? 0));
-    if (mainEntries.length > 3000) mainEntries.removeRange(3000, mainEntries.length);
-    if (peerEntries.length > 3000) peerEntries.removeRange(3000, peerEntries.length);
+    final mainEntries = _main.values.where((e) => (e['message'] ?? '').toString().toLowerCase().contains(query)).toList();
+    final mainColumns = _mainColumns(context);
+    sortAppTableItems(mainEntries, mainColumns, _mainSort, _mainSortAscending);
+    if (mainEntries.length > _maxEntries) mainEntries.removeRange(_maxEntries, mainEntries.length);
+
+    final peerEntries = _peers.values.where((e) => '${e['ip']} ${e['reason']}'.toLowerCase().contains(query)).toList();
+    final peerColumns = _peerColumns(context);
+    sortAppTableItems(peerEntries, peerColumns, _peerSort, _peerSortAscending);
+    if (peerEntries.length > _maxEntries) peerEntries.removeRange(_maxEntries, peerEntries.length);
 
     return Column(
       children: [
@@ -249,8 +488,8 @@ class _LogPageState extends ConsumerState<LogPage> {
               : _error != null
                   ? Center(child: Padding(padding: const EdgeInsets.all(24), child: InlineError(message: _error!, onRetry: _reload)))
                   : _tab == 0
-                      ? _buildMainLog(context, mainEntries)
-                      : _buildPeerLog(context, peerEntries),
+                      ? _buildMainLog(context, mainEntries, mainColumns, settings)
+                      : _buildPeerLog(context, peerEntries, peerColumns, settings),
         ),
         Container(
           height: 28,
@@ -259,7 +498,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           child: Row(
             children: [
               Text(
-                '${_tab == 0 ? mainEntries.length : peerEntries.length} entr${(_tab == 0 ? mainEntries.length : peerEntries.length) == 1 ? 'y' : 'ies'} · newest first${query.isNotEmpty ? ' · filtered' : ''}',
+                '${_tab == 0 ? mainEntries.length : peerEntries.length} entr${(_tab == 0 ? mainEntries.length : peerEntries.length) == 1 ? 'y' : 'ies'} · ${_tab == 0 && _mainSort == 'time' || _tab == 1 && _peerSort == 'time' ? (_tab == 0 ? (_mainSortAscending ? 'oldest first' : 'newest first') : (_peerSortAscending ? 'oldest first' : 'newest first')) : 'sorted'}${query.isNotEmpty ? ' · filtered' : ''}',
                 style: TextStyle(fontSize: 11.5, color: palette.muted),
               ),
               const Spacer(),
@@ -271,8 +510,7 @@ class _LogPageState extends ConsumerState<LogPage> {
     );
   }
 
-  Widget _buildMainLog(BuildContext context, List<Map<String, dynamic>> entries) {
-    final palette = context.palette;
+  Widget _buildMainLog(BuildContext context, List<Map<String, dynamic>> entries, List<AppTableColumn<Map<String, dynamic>>> baseColumns, AppSettings settings) {
     if (entries.isEmpty) {
       return EmptyState(
         icon: Icons.receipt_long_outlined,
@@ -280,70 +518,43 @@ class _LogPageState extends ConsumerState<LogPage> {
         message: _main.isEmpty ? 'qBittorrent has not reported any messages at the selected level.' : 'Try a different search term or log level.',
       );
     }
-    return Container(
-      color: context.isDark ? const Color(0xFF0B1119) : const Color(0xFFFBFCFE),
-      child: Column(
-        children: [
-          Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: palette.panelAlt, border: Border(bottom: BorderSide(color: palette.border))),
-            child: Row(
-              children: [
-                SizedBox(width: 138, child: Text('TIME', style: _headStyle(palette))),
-                SizedBox(width: 76, child: Text('LEVEL', style: _headStyle(palette))),
-                Expanded(child: Text('MESSAGE', style: _headStyle(palette))),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: entries.length,
-              itemExtent: 30,
-              itemBuilder: (context, i) {
-                final e = entries[i];
-                final type = (e['type'] as num?)?.toInt() ?? 1;
-                final color = _levelColor(type, palette);
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: i.isOdd ? palette.rowAlternate.withValues(alpha: 0.4) : Colors.transparent,
-                    border: Border(bottom: BorderSide(color: palette.border.withValues(alpha: 0.35))),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(width: 138, child: Text(Fmt.dateTime((e['timestamp'] as num?)?.toInt()), style: TextStyle(fontSize: 11.5, fontFamily: 'Menlo', color: palette.muted))),
-                      SizedBox(
-                        width: 76,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(4)),
-                            child: Text(_levelName(type), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.3, color: color)),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Tooltip(
-                          message: (e['message'] ?? '').toString(),
-                          waitDuration: const Duration(milliseconds: 800),
-                          child: Text((e['message'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontFamily: 'Menlo', color: context.colors.onSurface.withValues(alpha: 0.9))),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+    final byId = {for (final c in baseColumns) c.id: c};
+    final order = resolveColumnOrder(_mainOrder, settings.columnOrder['log-main']);
+    final columns = [for (final id in order) if (byId[id] != null) byId[id]!];
+    final keys = entries.map(_mainKey).toList(growable: false);
+    return AppDataTable<Map<String, dynamic>>(
+      key: const ValueKey('log-table'),
+      tableId: 'log-main',
+      rows: entries,
+      columns: columns,
+      rowKey: _mainKey,
+      selectedKeys: _mainSelection.selected,
+      focusedKey: _mainSelection.focusedKey,
+      sortId: _mainSort,
+      sortAscending: _mainSortAscending,
+      onSort: _onMainSort,
+      widths: _mainWidths,
+      alternateRows: settings.useAltRowColors,
+      rowHeight: 32,
+      onRowTap: (key, {required toggle, required range}) {
+        setState(() {
+          _mainSelection = range
+              ? _mainSelection.extendTo(key, keys)
+              : (toggle ? _mainSelection.toggle(key) : _mainSelection.selectOnly(key));
+        });
+      },
+      onNavigate: (delta, {required extend}) {
+        setState(() => _mainSelection = _mainSelection.navigate(keys, delta, extend: extend));
+      },
+      onSelectAll: () => setState(() => _mainSelection = _mainSelection.selectAll(keys)),
+      rowContextMenuBuilder: _mainContextMenu,
+      onColumnResize: (id, width) => _onLogResize('log-main', id, width),
+      onColumnResizeEnd: () => _persistLogWidths('log-main'),
+      onReorder: (fromId, targetId, after) => _onLogReorder('log-main', _mainOrder, fromId, targetId, after),
     );
   }
 
-  Widget _buildPeerLog(BuildContext context, List<Map<String, dynamic>> entries) {
-    final palette = context.palette;
+  Widget _buildPeerLog(BuildContext context, List<Map<String, dynamic>> entries, List<AppTableColumn<Map<String, dynamic>>> baseColumns, AppSettings settings) {
     if (entries.isEmpty) {
       return const EmptyState(
         icon: Icons.shield_outlined,
@@ -351,51 +562,41 @@ class _LogPageState extends ConsumerState<LogPage> {
         message: 'IPs blocked by qBittorrent’s IP filter or ban list appear here. Log only shows entries since the log was cleared.',
       );
     }
-    return Container(
-      color: context.isDark ? const Color(0xFF0B1119) : const Color(0xFFFBFCFE),
-      child: Column(
-        children: [
-          Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: palette.panelAlt, border: Border(bottom: BorderSide(color: palette.border))),
-            child: Row(
-              children: [
-                SizedBox(width: 138, child: Text('TIME', style: _headStyle(palette))),
-                SizedBox(width: 150, child: Text('IP ADDRESS', style: _headStyle(palette))),
-                Expanded(child: Text('REASON', style: _headStyle(palette))),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: entries.length,
-              itemExtent: 32,
-              itemBuilder: (context, i) {
-                final e = entries[i];
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: i.isOdd ? palette.rowAlternate.withValues(alpha: 0.4) : Colors.transparent,
-                    border: Border(bottom: BorderSide(color: palette.border.withValues(alpha: 0.35))),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(width: 138, child: Text(Fmt.dateTime((e['timestamp'] as num?)?.toInt()), style: TextStyle(fontSize: 11.5, fontFamily: 'Menlo', color: palette.muted))),
-                      SizedBox(width: 150, child: Text((e['ip'] ?? '').toString(), style: const TextStyle(fontSize: 12, fontFamily: 'Menlo', fontWeight: FontWeight.w600))),
-                      Expanded(child: Text((e['reason'] ?? 'Blocked').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: context.colors.onSurface.withValues(alpha: 0.9)))),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+    final byId = {for (final c in baseColumns) c.id: c};
+    final order = resolveColumnOrder(_peerOrder, settings.columnOrder['log-peers']);
+    final columns = [for (final id in order) if (byId[id] != null) byId[id]!];
+    final keys = entries.map(_peerKey).toList(growable: false);
+    return AppDataTable<Map<String, dynamic>>(
+      key: const ValueKey('log-peers-table'),
+      tableId: 'log-peers',
+      rows: entries,
+      columns: columns,
+      rowKey: _peerKey,
+      selectedKeys: _peerSelection.selected,
+      focusedKey: _peerSelection.focusedKey,
+      sortId: _peerSort,
+      sortAscending: _peerSortAscending,
+      onSort: _onPeerSort,
+      widths: _peerWidths,
+      alternateRows: settings.useAltRowColors,
+      rowHeight: 32,
+      onRowTap: (key, {required toggle, required range}) {
+        setState(() {
+          _peerSelection = range
+              ? _peerSelection.extendTo(key, keys)
+              : (toggle ? _peerSelection.toggle(key) : _peerSelection.selectOnly(key));
+        });
+      },
+      onNavigate: (delta, {required extend}) {
+        setState(() => _peerSelection = _peerSelection.navigate(keys, delta, extend: extend));
+      },
+      onSelectAll: () => setState(() => _peerSelection = _peerSelection.selectAll(keys)),
+      rowContextMenuBuilder: _peerContextMenu,
+      onColumnResize: (id, width) => _onLogResize('log-peers', id, width),
+      onColumnResizeEnd: () => _persistLogWidths('log-peers'),
+      onReorder: (fromId, targetId, after) => _onLogReorder('log-peers', _peerOrder, fromId, targetId, after),
     );
   }
-
-  TextStyle _headStyle(AppPalette palette) => TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: palette.muted);
 }
 
 class _Segment extends StatelessWidget {

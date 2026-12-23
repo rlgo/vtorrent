@@ -70,7 +70,7 @@ class AppSettingsPanel extends StatelessWidget {
       children: [
         _SettingsSection(
           title: 'Appearance',
-          subtitle: 'Theme and density for this Mac.',
+          subtitle: 'Theme and density for this machine.',
           children: [
             _SettingRow(
               label: 'Theme',
@@ -201,7 +201,7 @@ class AppSettingsPanel extends StatelessWidget {
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
-                  'These preferences belong to vTorrent on this Mac and never leave it. The refresh interval takes effect on the next sync cycle. Column widths, hidden columns, sort order, the last connection and the details drawer size are kept when you save.',
+                  'These preferences belong to vTorrent on this machine and never leave it. The refresh interval takes effect on the next sync cycle. Column widths, hidden columns, sort order, the last connection and the details drawer size are kept when you save.',
                   style: TextStyle(fontSize: 12, height: 1.45, color: context.colors.onSurface.withValues(alpha: 0.9)),
                 ),
               ),

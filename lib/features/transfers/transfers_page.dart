@@ -1,13 +1,9 @@
-import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 
-import '../../core/errors.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../data/local_store.dart';
@@ -17,9 +13,8 @@ import '../../widgets/common.dart';
 import '../../widgets/data_table.dart';
 import 'add_torrent_dialog.dart';
 import 'details_panel.dart';
-import 'global_limits_dialog.dart';
-import 'remote_directory_dialog.dart';
 import 'torrent_action_dialogs.dart';
+import 'transfers_actions.dart';
 import 'torrent_table.dart';
 
 typedef _ActionDef = ({String value, IconData icon, String label, bool enabled, bool danger, String? shortcut});
@@ -38,15 +33,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
   static const double _minFilterFraction = 0.12;
   static const double _maxFilterFraction = 0.32;
   static const double _defaultFilterFraction = 0.14;
-  static const double _collapsedFilterWidth = 36;
 
-  final _searchController = TextEditingController();
-  final _searchFocus = FocusNode();
-
-  String _status = 'all';
-  String? _category;
-  String? _tag;
-  String? _tracker;
   bool _detailsOpen = false;
   bool _detailsCloseScheduled = false;
   bool _dragging = false;
@@ -73,8 +60,6 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
-    _searchController.dispose();
-    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -144,35 +129,13 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     setState(() => _dragFilterFraction = null);
   }
 
-  void _toggleFilterSidebar() {
-    final collapsed = ref.read(settingsProvider).filterSidebarCollapsed;
-    ref.read(settingsProvider.notifier).patch((s) => s.copyWith(filterSidebarCollapsed: !collapsed));
-  }
-
   void _toggleFilterSection(String id) {
     setState(() {
       if (!_expandedFilterSections.remove(id)) _expandedFilterSections.add(id);
     });
   }
 
-  int get _activeFilterCount =>
-      (_status != 'all' ? 1 : 0) +
-      (_category != null ? 1 : 0) +
-      (_tag != null ? 1 : 0) +
-      (_tracker != null ? 1 : 0) +
-      (_searchController.text.trim().isNotEmpty ? 1 : 0);
-
-  bool get _hasActiveFilter => _status != 'all' || _category != null || _tag != null || _tracker != null || _searchController.text.trim().isNotEmpty;
-
-  void _clearFilters() {
-    setState(() {
-      _status = 'all';
-      _category = null;
-      _tag = null;
-      _tracker = null;
-      _searchController.clear();
-    });
-  }
+  void _clearFilters() => ref.read(transfersUiProvider.notifier).clearFilters();
 
   // ---------------------------------------------------------------------------
   // Filtering, sorting and counts
@@ -184,20 +147,19 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     return haystack.contains(query);
   }
 
-  bool _matchesCategory(Torrent t) {
-    final selected = _category;
+  bool _matchesCategory(Torrent t, String? selected) {
     if (selected == null) return true;
     return t.category == selected || t.category.startsWith('$selected/');
   }
 
-  bool _matchesTag(Torrent t) {
-    if (_tag == null) return true;
-    return t.tags.contains(_tag);
+  bool _matchesTag(Torrent t, String? tag) {
+    if (tag == null) return true;
+    return t.tags.contains(tag);
   }
 
-  bool _matchesTracker(Torrent t) {
-    if (_tracker == null) return true;
-    return Fmt.hostFromUrl(t.tracker) == _tracker;
+  bool _matchesTracker(Torrent t, String? tracker) {
+    if (tracker == null) return true;
+    return Fmt.hostFromUrl(t.tracker) == tracker;
   }
 
   int _compare(Torrent a, Torrent b) {
@@ -233,6 +195,50 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       }
     });
     ref.read(settingsProvider.notifier).patch((s) => s.copyWith(sortField: _sortField, sortAscending: _sortAscending));
+  }
+
+  void _toggleColumnVisibility(String id) {
+    final settings = ref.read(settingsProvider);
+    final hidden = {...settings.hiddenColumns};
+    final specs = _orderedSpecs(settings);
+    final visibleIds = specs.where((c) => !hidden.contains(c.id)).map((c) => c.id).toList();
+    final currentlyHidden = hidden.contains(id);
+    if (!currentlyHidden && visibleIds.length <= 1) return;
+    final nextHidden = {...hidden};
+    if (!nextHidden.remove(id)) nextHidden.add(id);
+    final remaining = specs.where((c) => !nextHidden.contains(c.id)).map((c) => c.id).toList();
+    var nextSort = _sortField;
+    var nextAscending = _sortAscending;
+    if (remaining.isNotEmpty && !remaining.contains(nextSort)) {
+      nextSort = remaining.first;
+      nextAscending = true;
+    }
+    ref.read(settingsProvider.notifier).patch((s) => s.copyWith(hiddenColumns: nextHidden, sortField: nextSort, sortAscending: nextAscending));
+    if (nextSort != _sortField || nextAscending != _sortAscending) {
+      setState(() {
+        _sortField = nextSort;
+        _sortAscending = nextAscending;
+      });
+    }
+  }
+
+  List<AppContextMenuEntry> _columnHeaderMenu(String columnId) {
+    final settings = ref.read(settingsProvider);
+    final hidden = settings.hiddenColumns;
+    final specs = _orderedSpecs(settings);
+    final visibleCount = specs.where((c) => !hidden.contains(c.id)).length;
+    return [
+      for (final col in specs)
+        () {
+          final visible = !hidden.contains(col.id);
+          return AppContextMenuItem(
+            label: col.label,
+            checked: visible,
+            enabled: !(visible && visibleCount <= 1),
+            onSelected: visible && visibleCount <= 1 ? null : () => _toggleColumnVisibility(col.id),
+          );
+        }(),
+    ];
   }
 
   List<TorrentColumnSpec> _orderedSpecs(AppSettings settings) {
@@ -328,46 +334,13 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       ref.read(sessionProvider.notifier).selectOnly(hash);
       setState(() => _detailsOpen = true);
     } else if (action == 'toggle') {
-      _handleAction(torrent.isStopped ? 'start' : 'stop', [hash]);
+      handleTransferAction(context, ref, torrent.isStopped ? 'start' : 'stop', [hash]);
     }
-  }
-
-  void _toggleDetails(List<Torrent> visible) {
-    final session = ref.read(sessionProvider);
-    // Only treat the drawer as open when a focused torrent is actually being
-    // shown. If the focused torrent disappeared, the first click opens the
-    // drawer for an available torrent instead of silently doing nothing.
-    final drawerVisible = _detailsOpen && session.focusedTorrent != null;
-    if (drawerVisible) {
-      setState(() => _detailsOpen = false);
-      return;
-    }
-    final hash = session.focusedHash ?? session.selected.firstOrNull ?? visible.firstOrNull?.hash;
-    if (hash == null) return;
-    if (session.focusedHash == null || session.focusedTorrent == null) {
-      if (session.selected.isEmpty) {
-        ref.read(sessionProvider.notifier).selectOnly(hash);
-      } else if (session.focusedHash == null) {
-        ref.read(sessionProvider.notifier).focus(hash);
-      }
-    }
-    setState(() => _detailsOpen = true);
   }
 
   // ---------------------------------------------------------------------------
   // Add torrent + drag & drop
   // ---------------------------------------------------------------------------
-
-  Future<void> _openAddDialog({List<PickedTorrentFile> files = const [], String? links}) async {
-    final result = await showAddTorrentDialog(context, initialFiles: files, initialLinks: links);
-    if (result == null || !mounted) return;
-    final parts = <String>[];
-    if (result.added > 0) parts.add('added ${result.added}');
-    if (result.pending > 0) parts.add('${result.pending} pending metadata');
-    if (result.failed > 0) parts.add('${result.failed} failed');
-    final message = parts.isEmpty ? 'Torrent submitted' : 'Torrents: ${parts.join(' · ')}';
-    showAppSnack(context, message, error: result.added == 0 && result.pending == 0);
-  }
 
   Future<void> _handleDrop(DropDoneDetails details) async {
     setState(() => _dragging = false);
@@ -377,219 +350,12 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       showAppSnack(context, 'Drop .torrent files onto the transfer list to add them.', error: true);
       return;
     }
-    await _openAddDialog(files: files);
+    await openAddTorrentDialog(context, ref, files: files);
   }
 
   // ---------------------------------------------------------------------------
   // Actions
   // ---------------------------------------------------------------------------
-
-  Future<void> _execute(Future<void> Function() action, {String? success}) async {
-    try {
-      await action();
-      if (mounted && success != null) showAppSnack(context, success);
-    } catch (e) {
-      if (mounted) showAppSnack(context, describeError(e), error: true);
-    }
-  }
-
-  Future<void> _exportTorrent(Torrent torrent) async {
-    final safe = torrent.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
-    final location = await getSaveLocation(
-      suggestedName: '${safe.isEmpty ? torrent.hash : safe}.torrent',
-      acceptedTypeGroups: const [XTypeGroup(label: 'Torrent files', extensions: ['torrent'])],
-    );
-    if (location == null || !mounted) return;
-    await _execute(() async {
-      final client = ref.read(sessionProvider).client!;
-      final bytes = await client.exportTorrent(torrent.hash);
-      await File(location.path).writeAsBytes(bytes, flush: true);
-    }, success: 'Saved ${p.basename(location.path)}');
-  }
-
-  Future<void> _handleAction(String action, List<String> hashes) async {
-    final session = ref.read(sessionProvider);
-    final notifier = ref.read(sessionProvider.notifier);
-    final settings = ref.read(settingsProvider);
-    final client = session.client;
-    if (client == null) return;
-    final torrents = hashes.map((h) => session.sync.torrents[h]).whereType<Torrent>().toList();
-    final first = torrents.firstOrNull;
-    final count = torrents.length;
-    final noun = count == 1 ? 'torrent' : '$count torrents';
-
-    switch (action) {
-      case 'manageCategories':
-        await showCategoryManagerDialog(context);
-        return;
-      case 'manageTags':
-        await showTagsManagerDialog(context);
-        return;
-      case 'details':
-        final hash = hashes.firstOrNull;
-        if (hash == null) return;
-        if (!session.selected.contains(hash)) {
-          notifier.selectOnly(hash);
-        } else {
-          notifier.focus(hash);
-        }
-        setState(() => _detailsOpen = true);
-        return;
-    }
-
-    if (first == null) return;
-
-    switch (action) {
-      case 'start':
-        await _execute(() => notifier.mutate((c) => c.startTorrents(hashes)), success: 'Started $noun');
-      case 'stop':
-        await _execute(() => notifier.mutate((c) => c.stopTorrents(hashes)), success: 'Stopped $noun');
-      case 'force':
-        final value = !first.forceStart;
-        await _execute(() => notifier.mutate((c) => c.setForceStart(hashes, value)), success: value ? 'Force start enabled for $noun' : 'Force start disabled for $noun');
-      case 'delete':
-        var deleteFiles = false;
-        if (settings.confirmDelete) {
-          final choice = await showDeleteTorrentsDialog(context, count: count, totalSize: torrents.fold<int>(0, (sum, t) => sum + t.totalSize));
-          if (choice == null || !mounted) return;
-          deleteFiles = choice.deleteFiles;
-        }
-        // Without the confirmation dialog, files are never deleted implicitly.
-        await _execute(
-          () => notifier.mutate((c) => c.deleteTorrents(hashes, deleteFiles: deleteFiles)),
-          success: deleteFiles ? 'Removed $noun and deleted files' : 'Removed $noun',
-        );
-      case 'recheck':
-        if (settings.confirmRecheck) {
-          final ok = await showConfirmDialog(
-            context,
-            title: 'Recheck $noun?',
-            message: 'qBittorrent will verify all downloaded data on disk. Large torrents can take a long time and temporarily use more disk I/O.',
-            confirmLabel: 'Recheck',
-          );
-          if (!ok || !mounted) return;
-        }
-        await _execute(() => notifier.mutate((c) => c.recheckTorrents(hashes)), success: 'Recheck queued for $noun');
-      case 'reannounce':
-        await _execute(() => notifier.mutate((c) => c.reannounceTorrents(hashes)), success: 'Reannounce requested for $noun');
-      case 'prioUp':
-        await _execute(() => notifier.mutate((c) => c.increasePriority(hashes)), success: 'Priority increased');
-      case 'prioDown':
-        await _execute(() => notifier.mutate((c) => c.decreasePriority(hashes)), success: 'Priority decreased');
-      case 'prioTop':
-        await _execute(() => notifier.mutate((c) => c.topPriority(hashes)), success: 'Moved to top of queue');
-      case 'prioBottom':
-        await _execute(() => notifier.mutate((c) => c.bottomPriority(hashes)), success: 'Moved to bottom of queue');
-      case 'autoTmm':
-        final value = !first.autoTmm;
-        await _execute(() => notifier.mutate((c) => c.setAutoManagement(hashes, value)), success: value ? 'Automatic management enabled for $noun' : 'Automatic management disabled for $noun');
-      case 'seq':
-        await _execute(() => notifier.mutate((c) => c.toggleSequentialDownload(hashes)), success: 'Sequential download toggled for $noun');
-      case 'flp':
-        await _execute(() => notifier.mutate((c) => c.toggleFirstLastPiecePriority(hashes)), success: 'First/last piece priority toggled for $noun');
-      case 'super':
-        final value = !first.superSeeding;
-        await _execute(() => notifier.mutate((c) => c.setSuperSeeding(hashes, value)), success: value ? 'Super seeding enabled for $noun' : 'Super seeding disabled for $noun');
-      case 'location':
-        final picked = await showSetLocationDialog(context, initialPath: first.savePath, count: count);
-        if (picked == null || !mounted) return;
-        await _execute(() => notifier.mutate((c) => c.setLocation(hashes, picked)), success: 'Location updated for $noun');
-      case 'rename':
-        final name = await showTextPrompt(
-          context,
-          title: 'Rename torrent',
-          label: 'Torrent name',
-          initial: first.name,
-          helper: 'This changes the display name inside qBittorrent. Files on disk are not renamed.',
-          validator: (value) => value.isEmpty ? 'Enter a name.' : null,
-        );
-        if (name == null || name == first.name || !mounted) return;
-        await _execute(() => notifier.mutate((c) => c.renameTorrent(first.hash, name)), success: 'Torrent renamed');
-      case 'category':
-        final same = torrents.every((t) => t.category == first.category);
-        final choice = await showSetCategoryDialog(context, initial: same ? first.category : null);
-        if (choice == null || !mounted) return;
-        await _execute(() => notifier.mutate((c) => c.setCategory(hashes, choice.category)), success: 'Category updated for $noun');
-      case 'tags':
-        final result = await showSetTagsDialog(context, allTags: session.sync.tags, initialTags: first.tags.toSet());
-        if (result == null || !mounted) return;
-        final allTags = session.sync.tags;
-        await _execute(() async {
-          await notifier.mutate((c) async {
-            final newTags = result.where((t) => !allTags.contains(t)).toList();
-            if (newTags.isNotEmpty) await c.createTags(newTags);
-            for (final hash in hashes) {
-              final t = session.sync.torrents[hash];
-              if (t == null) continue;
-              final current = t.tags.toSet();
-              final toAdd = result.difference(current).toList();
-              final toRemove = current.difference(result).toList();
-              if (toAdd.isNotEmpty) await c.addTags([hash], toAdd);
-              if (toRemove.isNotEmpty) await c.removeTags([hash], toRemove);
-            }
-          });
-        }, success: 'Tags updated for $noun');
-      case 'limits':
-        final result = await showTorrentLimitsDialog(context, currentDown: first.dlLimit, currentUp: first.upLimit, count: count);
-        if (result == null || !mounted) return;
-        await _execute(
-          () => notifier.mutate((c) async {
-            await c.setTorrentDownloadLimit(hashes, result.downloadBytes);
-            await c.setTorrentUploadLimit(hashes, result.uploadBytes);
-          }),
-          success: 'Speed limits updated for $noun',
-        );
-      case 'shareLimits':
-        final caps = session.capabilities!;
-        final result = await showShareLimitsDialog(
-          context,
-          first: first,
-          supportsAction: caps.supportsShareLimitAction,
-          supportsMode: caps.supportsShareLimitMode,
-          count: count,
-        );
-        if (result == null || !mounted) return;
-        await _execute(
-          () => notifier.mutate((c) => c.setShareLimits(
-                hashes,
-                ratioLimit: result.ratioLimit,
-                seedingTimeLimit: result.seedingTimeLimit,
-                inactiveSeedingTimeLimit: result.inactiveSeedingTimeLimit,
-                shareLimitAction: result.action,
-                shareLimitsMode: result.mode,
-                supportsAction: caps.supportsShareLimitAction,
-                supportsMode: caps.supportsShareLimitMode,
-              )),
-          success: 'Share limits updated for $noun',
-        );
-      case 'comment':
-        final comment = await showTextPrompt(
-          context,
-          title: 'Set comment',
-          label: 'Comment',
-          initial: first.comment,
-          maxLines: 4,
-          helper: 'An empty comment clears it. Comments are stored in the torrent metadata.',
-          validator: (_) => null,
-          confirmLabel: 'Save comment',
-        );
-        if (comment == null || !mounted) return;
-        await _execute(() => notifier.mutate((c) => c.setComment(hashes, comment)), success: 'Comment updated');
-      case 'copyMagnet':
-        final links = torrents.map((t) => t.magnetUri).join('\n');
-        copyToClipboard(context, links, message: count == 1 ? 'Magnet link copied' : '${count} magnet links copied');
-      case 'export':
-        await _exportTorrent(first);
-      case 'globalLimits':
-        await showGlobalLimitsDialog(context);
-      case 'copyName':
-        copyToClipboard(context, torrents.map((t) => t.name).join('\n'), message: 'Name copied');
-      case 'copyPath':
-        copyToClipboard(context, first.savePath, message: 'Save path copied');
-      case 'browseLocation':
-        await showRemoteDirectoryDialog(context, initialPath: first.savePath, title: 'Torrent folder on server');
-    }
-  }
 
   // ---------------------------------------------------------------------------
   // Menus
@@ -644,23 +410,6 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     ];
   }
 
-  List<PopupMenuEntry<String>> _buildActionMenu(List<String> hashes, {bool showOpen = true}) {
-    return [
-      for (final def in _actionDefs(hashes, showOpen: showOpen))
-        if (def == null)
-          const PopupMenuDivider(height: 9)
-        else
-          MenuAction(
-            value: def.value,
-            icon: def.icon,
-            label: def.label,
-            enabled: def.enabled,
-            danger: def.danger,
-            shortcut: def.shortcut,
-          ),
-    ];
-  }
-
   List<AppContextMenuEntry> _buildRowContextMenu(List<String> hashes) {
     final target = List<String>.unmodifiable(hashes);
     return [
@@ -676,7 +425,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
             shortcut: def.shortcut,
             onSelected: def.enabled
                 ? () {
-                    _handleAction(def.value, target);
+                    handleTransferAction(context, ref, def.value, target, onShowDetails: () => setState(() => _detailsOpen = true));
                   }
                 : null,
           ),
@@ -706,7 +455,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     final session = ref.watch(sessionProvider);
     final settings = ref.watch(settingsProvider);
     final allTorrents = session.sync.torrents.values.toList(growable: false);
-    final query = _searchController.text.trim().toLowerCase();
+    final ui = ref.watch(transfersUiProvider);
+    final query = ui.query.trim().toLowerCase();
     final searchBase = query.isEmpty ? allTorrents : allTorrents.where((t) => _matchesSearch(t, query)).toList(growable: false);
 
     // Counts for the filter sidebar are computed from the search result only,
@@ -760,7 +510,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       }
     }
 
-    final filtered = searchBase.where((t) => t.matchesStatus(_status) && _matchesCategory(t) && _matchesTag(t) && _matchesTracker(t)).toList();
+    final filtered = searchBase.where((t) => t.matchesStatus(ui.status) && _matchesCategory(t, ui.category) && _matchesTag(t, ui.tag) && _matchesTracker(t, ui.tracker)).toList();
     filtered.sort(_compare);
     final visible = filtered;
 
@@ -783,15 +533,13 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
 
     final content = Column(
       children: [
-        _buildToolbar(context, ref.watch(sessionProvider.select((s) => s.selected)).length, allTorrents, visible, session, settings),
-        Divider(height: 1, color: palette.border),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
               final pageWidth = constraints.maxWidth;
               final drawerWidth = pageWidth * detailsFraction;
               final filterCollapsed = settings.filterSidebarCollapsed;
-              final filterWidth = filterCollapsed ? _collapsedFilterWidth : pageWidth * _effectiveFilterFraction(settings);
+              final filterWidth = pageWidth * _effectiveFilterFraction(settings);
               return Stack(
                 children: [
                   // The transfer table always keeps the full page width. The
@@ -801,27 +549,31 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(
-                          key: const ValueKey('filter-sidebar'),
-                          width: filterWidth,
-                          child: _buildSidebar(
-                            context,
-                            searchBase.length,
-                            statusCounts,
-                            categoryCounts,
-                            tagCounts,
-                            trackerCounts,
-                            settings,
-                            collapsed: filterCollapsed,
-                            pageWidth: pageWidth,
+                        if (!filterCollapsed)
+                          SizedBox(
+                            key: const ValueKey('filter-sidebar'),
+                            width: filterWidth,
+                            child: _buildSidebar(
+                              context,
+                              searchBase.length,
+                              statusCounts,
+                              categoryCounts,
+                              tagCounts,
+                              trackerCounts,
+                              settings,
+                              pageWidth: pageWidth,
+                            ),
                           ),
-                        ),
                         Expanded(
-                          child: Column(
-                            children: [
-                              Expanded(child: _buildTableArea(context, allTorrents, visible, session, settings)),
-                              _buildFooter(context, visible.length, allTorrents.length, session, visible),
-                            ],
+                          child: ColoredBox(
+                            key: const ValueKey('transfers-table-surface'),
+                            color: palette.panel,
+                            child: Column(
+                              children: [
+                                Expanded(child: _buildTableArea(context, allTorrents, visible, session, settings)),
+                                _buildFooter(context, visible.length, allTorrents.length, session, visible, settings),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -841,7 +593,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                               child: TorrentDetailsPanel(
                                 torrent: focused,
                                 onClose: () => setState(() => _detailsOpen = false),
-                                onExport: _exportTorrent,
+                                onExport: (torrent) => exportTorrentToFile(context, ref, torrent),
                               ),
                             ),
                             Positioned(
@@ -905,152 +657,6 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     );
   }
 
-  Widget _buildToolbar(BuildContext context, int selectedCount, List<Torrent> all, List<Torrent> visible, SessionState session, AppSettings settings) {
-    final palette = context.palette;
-    final colors = context.colors;
-    final hasSelection = selectedCount > 0;
-    final detailsVisible = _detailsOpen && session.focusedTorrent != null;
-    final selectedVisible = session.selectedTorrents;
-    final anyStopped = selectedVisible.any((t) => t.isStopped);
-    final anyRunning = selectedVisible.any((t) => !t.isStopped);
-    return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: [
-          ToolbarButton(
-            key: const ValueKey('toolbar-add'),
-            label: 'Add torrent',
-            icon: Icons.add_rounded,
-            variant: ToolbarButtonVariant.primary,
-            onPressed: () => _openAddDialog(),
-          ),
-          const SizedBox(width: 10),
-          ToolbarButton(
-            key: const ValueKey('toolbar-start'),
-            label: 'Start',
-            icon: Icons.play_arrow_rounded,
-            onPressed: hasSelection && anyStopped ? () => _handleAction('start', session.selected.toList()) : null,
-            tooltip: 'Start selected torrents',
-          ),
-          const SizedBox(width: 2),
-          ToolbarButton(
-            key: const ValueKey('toolbar-stop'),
-            label: 'Stop',
-            icon: Icons.stop_rounded,
-            onPressed: hasSelection && anyRunning ? () => _handleAction('stop', session.selected.toList()) : null,
-            tooltip: 'Stop selected torrents',
-          ),
-          const SizedBox(width: 2),
-          ToolbarButton(
-            key: const ValueKey('toolbar-remove'),
-            label: 'Remove',
-            icon: Icons.delete_outline_rounded,
-            onPressed: hasSelection ? () => _handleAction('delete', session.selected.toList()) : null,
-            tooltip: 'Remove selected torrents',
-          ),
-          const ToolbarSeparator(),
-          ToolbarButton(
-            key: const ValueKey('toolbar-details'),
-            label: 'Details',
-            icon: Icons.view_sidebar_outlined,
-            variant: detailsVisible ? ToolbarButtonVariant.active : ToolbarButtonVariant.ghost,
-            onPressed: visible.isEmpty && session.focusedHash == null ? null : () => _toggleDetails(visible),
-            tooltip: 'Show or hide the details panel (double-click a torrent)',
-          ),
-          const Spacer(),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              AppIconButton(
-                key: const ValueKey('toolbar-filters-toggle'),
-                icon: Icons.filter_alt_outlined,
-                tooltip: settings.filterSidebarCollapsed ? 'Show filters' : 'Hide filters',
-                onPressed: _toggleFilterSidebar,
-              ),
-              if (_activeFilterCount > 0)
-                Positioned(
-                  right: 4,
-                  top: 4,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: palette.panel, width: 1.5),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 228,
-            height: 34,
-            child: TextField(
-              controller: _searchController,
-              focusNode: _searchFocus,
-              onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: 12.5),
-              decoration: InputDecoration(
-                hintText: 'Search torrents…',
-                prefixIcon: const Icon(Icons.search_rounded, size: 17),
-                prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                suffixIcon: _searchController.text.isEmpty
-                    ? null
-                    : AppIconButton(compact: true, icon: Icons.close_rounded, tooltip: 'Clear search', onPressed: () => setState(_searchController.clear)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          AppMenuButton(
-            tooltip: 'Choose columns',
-            onSelected: (value) {
-              if (!value.startsWith('col:')) return;
-              final id = value.substring(4);
-              final next = {...ref.read(settingsProvider).hiddenColumns};
-              if (!next.remove(id)) next.add(id);
-              ref.read(settingsProvider.notifier).patch((s) => s.copyWith(hiddenColumns: next));
-            },
-            itemBuilder: (_) {
-              final currentSettings = ref.read(settingsProvider);
-              final hidden = currentSettings.hiddenColumns;
-              return [
-                for (final col in _orderedSpecs(currentSettings).where((c) => c.optional))
-                  CheckedPopupMenuItem<String>(
-                    value: 'col:${col.id}',
-                    checked: !hidden.contains(col.id),
-                    height: 34,
-                    child: Text(col.label, style: const TextStyle(fontSize: 13)),
-                  ),
-              ];
-            },
-            child: SizedBox(
-              key: const ValueKey('toolbar-columns'),
-              width: 34,
-              height: 34,
-              child: Center(child: Icon(Icons.view_column_outlined, size: 18, color: context.isDark ? const Color(0xFFB8C5D8) : const Color(0xFF46556B))),
-            ),
-          ),
-          const SizedBox(width: 2),
-          AppMenuButton(
-            tooltip: 'More actions',
-            onSelected: (value) => _handleAction(value, session.selected.toList()),
-            itemBuilder: (_) => _buildActionMenu(session.selected.toList(), showOpen: true),
-            child: SizedBox(
-              key: const ValueKey('toolbar-more'),
-              width: 34,
-              height: 34,
-              child: Center(child: Icon(Icons.more_horiz_rounded, size: 19, color: context.isDark ? const Color(0xFFB8C5D8) : const Color(0xFF46556B))),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSidebar(
     BuildContext context,
     int baseCount,
@@ -1059,12 +665,15 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     Map<String, int> tagCounts,
     Map<String, int> trackerCounts,
     AppSettings settings, {
-    required bool collapsed,
     required double pageWidth,
   }) {
-    if (collapsed) return _buildCollapsedFilterStrip(context);
-
     final palette = context.palette;
+    final ui = ref.watch(transfersUiProvider);
+    final uiNotifier = ref.read(transfersUiProvider.notifier);
+    final status = ui.status;
+    final category = ui.category;
+    final activeTag = ui.tag;
+    final activeTracker = ui.tracker;
     final statuses = <({String key, String label, IconData icon})>[
       (key: 'all', label: 'All', icon: Icons.layers_outlined),
       (key: 'downloading', label: 'Downloading', icon: Icons.south_rounded),
@@ -1088,7 +697,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     final categoriesExpanded = _expandedFilterSections.contains('categories');
     final tagsExpanded = _expandedFilterSections.contains('tags');
     final trackersExpanded = _expandedFilterSections.contains('trackers');
-    final statusLabel = _status == 'all' ? null : statuses.firstWhere((s) => s.key == _status, orElse: () => statuses.first).label;
+    final statusLabel = status == 'all' ? null : statuses.firstWhere((s) => s.key == status, orElse: () => statuses.first).label;
 
     final content = Container(
       decoration: BoxDecoration(
@@ -1097,59 +706,9 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       ),
       child: Column(
         children: [
-          // Fixed-height header with reserved Clear and collapse slots: showing
-          // or hiding Clear never changes the header height, so the filter
-          // list below never jumps.
-          SizedBox(
-            key: const ValueKey('sidebar-filter-header'),
-            height: 34,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 4, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('FILTERS', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: palette.muted)),
-                  ),
-                  SizedBox(
-                    width: 82,
-                    height: 24,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: _hasActiveFilter
-                          ? AppInkWell(
-                              key: const ValueKey('sidebar-clear-filters'),
-                              onTap: _clearFilters,
-                              borderRadius: BorderRadius.circular(6),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.filter_alt_off_outlined, size: 12, color: context.colors.primary),
-                                    const SizedBox(width: 3),
-                                    Text('Clear', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.colors.primary)),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  AppIconButton(
-                    key: const ValueKey('collapse-filters-button'),
-                    icon: Icons.chevron_left_rounded,
-                    tooltip: 'Collapse filters',
-                    compact: true,
-                    onPressed: _toggleFilterSidebar,
-                  ),
-                ],
-              ),
-            ),
-          ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(7, 2, 9, 12),
+              padding: const EdgeInsets.fromLTRB(7, 4, 9, 12),
               children: [
                 _FilterSectionHeader(
                   key: const ValueKey('filter-section-status'),
@@ -1157,7 +716,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                   expanded: statusExpanded,
                   onToggle: () => _toggleFilterSection('status'),
                   count: statuses.length,
-                  active: _status != 'all',
+                  active: status != 'all',
                   activeLabel: statusLabel,
                 ),
                 if (statusExpanded)
@@ -1167,8 +726,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                       icon: s.icon,
                       label: s.label,
                       count: statusCounts[s.key] ?? 0,
-                      selected: _status == s.key,
-                      onTap: () => setState(() => _status = s.key),
+                      selected: status == s.key,
+                      onTap: () => uiNotifier.setStatus(s.key),
                     ),
                 _FilterSectionHeader(
                   key: const ValueKey('filter-section-categories'),
@@ -1176,8 +735,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                   expanded: categoriesExpanded,
                   onToggle: () => _toggleFilterSection('categories'),
                   count: visibleCategories.length,
-                  active: _category != null,
-                  activeLabel: _category,
+                  active: category != null,
+                  activeLabel: category,
                   onAdd: () => showCategoryManagerDialog(context),
                   addTooltip: 'Manage categories',
                 ),
@@ -1193,8 +752,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                         tooltip: name,
                         count: categoryCounts[name] ?? 0,
                         indent: (name.split('/').length - 1) * 12.0,
-                        selected: _category == name,
-                        onTap: () => setState(() => _category = _category == name ? null : name),
+                        selected: category == name,
+                        onTap: () => uiNotifier.toggleCategory(name),
                       ),
                 ],
                 _FilterSectionHeader(
@@ -1203,8 +762,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                   expanded: tagsExpanded,
                   onToggle: () => _toggleFilterSection('tags'),
                   count: visibleTags.length,
-                  active: _tag != null,
-                  activeLabel: _tag,
+                  active: activeTag != null,
+                  activeLabel: activeTag,
                   onAdd: () => showTagsManagerDialog(context),
                   addTooltip: 'Manage tags',
                 ),
@@ -1218,8 +777,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                         icon: Icons.sell_outlined,
                         label: tag,
                         count: tagCounts[tag] ?? 0,
-                        selected: _tag == tag,
-                        onTap: () => setState(() => _tag = _tag == tag ? null : tag),
+                        selected: activeTag == tag,
+                        onTap: () => uiNotifier.toggleTag(tag),
                       ),
                 ],
                 _FilterSectionHeader(
@@ -1228,8 +787,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                   expanded: trackersExpanded,
                   onToggle: () => _toggleFilterSection('trackers'),
                   count: visibleTrackers.length,
-                  active: _tracker != null,
-                  activeLabel: _tracker,
+                  active: activeTracker != null,
+                  activeLabel: activeTracker,
                 ),
                 if (trackersExpanded) ...[
                   if (visibleTrackers.isEmpty)
@@ -1242,8 +801,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                         label: tracker,
                         tooltip: tracker,
                         count: trackerCounts[tracker] ?? 0,
-                        selected: _tracker == tracker,
-                        onTap: () => setState(() => _tracker = _tracker == tracker ? null : tracker),
+                        selected: activeTracker == tracker,
+                        onTap: () => uiNotifier.toggleTracker(tracker),
                       ),
                 ],
                 if (baseCount == 0)
@@ -1277,76 +836,13 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     );
   }
 
-  Widget _buildCollapsedFilterStrip(BuildContext context) {
-    final palette = context.palette;
-    final colors = context.colors;
-    final activeCount = _activeFilterCount;
-    return Container(
-      key: const ValueKey('filter-sidebar-collapsed'),
-      decoration: BoxDecoration(
-        color: palette.panel.withValues(alpha: context.isDark ? 0.5 : 0.72),
-        border: Border(right: BorderSide(color: palette.border)),
-      ),
-      child: Column(
-        children: [
-          const SizedBox(height: 2),
-          Tooltip(
-            message: 'Show filters',
-            child: AppInkWell(
-              key: const ValueKey('expand-filters-button'),
-              onTap: _toggleFilterSidebar,
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 30,
-                height: 30,
-                child: Icon(Icons.chevron_right_rounded, size: 20, color: palette.muted),
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Tooltip(
-            message: activeCount > 0 ? 'Filters active ($activeCount) · click to show' : 'Show filters',
-            child: AppInkWell(
-              key: const ValueKey('filter-strip-icon'),
-              onTap: _toggleFilterSidebar,
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 30,
-                height: 30,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(Icons.filter_alt_outlined, size: 18, color: activeCount > 0 ? colors.primary : palette.muted),
-                    if (activeCount > 0)
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Container(
-                          constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
-                          child: Text('$activeCount', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w700, height: 1, color: colors.onPrimary)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildTableArea(BuildContext context, List<Torrent> all, List<Torrent> visible, SessionState session, AppSettings settings) {
     if (all.isEmpty) {
       return EmptyState(
         icon: Icons.cloud_download_outlined,
         title: 'No torrents yet',
         message: 'Paste a magnet link, add a torrent URL, or drop a .torrent file here. qBittorrent will download it on the server.',
-        action: AppButton(label: 'Add your first torrent', icon: Icons.add_rounded, variant: AppButtonVariant.primary, onPressed: () => _openAddDialog()),
+        action: AppButton(label: 'Add your first torrent', icon: Icons.add_rounded, variant: AppButtonVariant.primary, onPressed: () => openAddTorrentDialog(context, ref)),
       );
     }
     if (visible.isEmpty) {
@@ -1377,44 +873,99 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       onNavigate: (delta, {required extend}) => _onNavigate(delta, extend: extend, visible: visible),
       onSelectAll: () => _onSelectAllVisible(visible),
       rowContextMenuBuilder: _rowContextMenu,
+      headerContextMenuBuilder: _columnHeaderMenu,
       onColumnResize: _onColumnResize,
       onColumnResizeEnd: _persistWidths,
       onReorder: _onReorder,
     );
   }
 
-  Widget _buildFooter(BuildContext context, int shown, int total, SessionState session, List<Torrent> visible) {
+  Widget _buildFooter(BuildContext context, int shown, int total, SessionState session, List<Torrent> visible, AppSettings settings) {
     final palette = context.palette;
     final selected = session.selected.length;
     final caps = session.capabilities;
     final last = session.lastSync;
+    final server = session.sync.serverState;
+    final footerStyle = TextStyle(fontSize: 11.5, color: palette.muted);
+    final showExternalIp = settings.showExternalIp && server.externalIpV4.isNotEmpty;
+    final syncTime = last == null ? null : Fmt.time(last.millisecondsSinceEpoch / 1000);
+    final versions = [
+      if (caps != null) 'qBittorrent ${caps.appVersion} · Web API ${caps.webApiVersion}',
+    ].join('  ·  ');
     return Container(
       key: const ValueKey('transfers-footer'),
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(border: Border(top: BorderSide(color: palette.border)), color: palette.panel.withValues(alpha: context.isDark ? 0.55 : 0.8)),
-      child: Row(
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          Expanded(
+          Align(
+            alignment: Alignment.centerLeft,
             child: Text(
               '$shown of $total torrent${total == 1 ? '' : 's'}${selected > 0 ? '  ·  $selected selected' : ''}',
+              key: const ValueKey('footer-count'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: palette.muted),
+              style: footerStyle,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              [
-                if (caps != null) 'qBittorrent ${caps.appVersion} · Web API ${caps.webApiVersion}',
-                if (last != null) 'Synced ${Fmt.time(last.millisecondsSinceEpoch / 1000)}',
-              ].join('  ·  '),
-              key: const ValueKey('footer-sync-stats'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 11.5, color: palette.muted),
+          Text(
+            versions,
+            key: const ValueKey('footer-version-stats'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: footerStyle,
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (syncTime != null) ...[
+                  Tooltip(
+                    message: 'Synced at $syncTime',
+                    child: Row(
+                      key: const ValueKey('footer-synced'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.sync_rounded, size: 12, color: palette.muted),
+                        const SizedBox(width: 4),
+                        Text(syncTime, maxLines: 1, style: footerStyle),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Tooltip(
+                  message: 'Free disk space',
+                  child: Row(
+                    key: const ValueKey('footer-free-disk'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.storage_rounded, size: 12, color: palette.muted),
+                      const SizedBox(width: 4),
+                      Text(Fmt.bytes(server.freeSpaceOnDisk), maxLines: 1, style: footerStyle),
+                    ],
+                  ),
+                ),
+                if (showExternalIp) ...[
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: 'External IP',
+                    child: Row(
+                      key: const ValueKey('footer-external-ip'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.public_rounded, size: 12, color: palette.muted),
+                        const SizedBox(width: 4),
+                        Text(server.externalIpV4, maxLines: 1, style: footerStyle),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
