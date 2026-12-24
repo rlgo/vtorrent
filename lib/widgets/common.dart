@@ -477,7 +477,7 @@ class Pill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: dense ? 11 : 12, color: c), const SizedBox(width: 4)],
-          Text(label, style: TextStyle(fontSize: dense ? 10.5 : 11.5, fontWeight: fontWeight, color: c, letterSpacing: 0.1)),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: dense ? 10.5 : 11.5, fontWeight: fontWeight, color: c, letterSpacing: 0.1))),
         ],
       ),
     );

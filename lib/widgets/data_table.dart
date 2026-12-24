@@ -347,8 +347,6 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   List<AppTableColumn<T>> _buildColumns = const [];
   List<double> _buildWidths = const [];
 
-  final _rootKey = GlobalKey();
-
   String? _draggingColumnId;
   String? _dragTargetId;
   bool _dragInsertAfter = false;
@@ -356,6 +354,9 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   String? _menuKey;
   List<AppContextMenuEntry>? _menuEntries;
   Offset _menuAnchor = Offset.zero;
+  OverlayEntry? _menuEntry;
+  int? _headerSortPointer;
+  Offset? _headerSortDownPosition;
 
   @override
   void initState() {
@@ -379,12 +380,24 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       _menuKey = null;
       _menuEntries = null;
       AppContextMenuRegistry.unregister(this);
+      final entry = _menuEntry;
+      _menuEntry = null;
+      if (entry != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          entry.remove();
+          entry.dispose();
+        });
+      }
     }
   }
 
   @override
   void dispose() {
     AppContextMenuRegistry.unregister(this);
+    final entry = _menuEntry;
+    _menuEntry = null;
+    entry?.remove();
+    entry?.dispose();
     _focusNode.removeListener(_onFocusChanged);
     _focusNode.dispose();
     _horizontal.dispose();
@@ -542,20 +555,49 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   void _showContextMenu(String key, Offset globalPosition, List<AppContextMenuEntry> entries) {
     if (!mounted) return;
     if (entries.isEmpty) {
-      if (_menuEntries != null) setState(_closeContextMenu);
+      if (_menuEntries != null) _closeContextMenu();
       return;
     }
-    final box = _rootKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null) return;
-    final anchor = box.globalToLocal(globalPosition);
-    setState(() {
-      _menuKey = key;
-      _menuEntries = entries;
-      _menuAnchor = anchor;
-    });
+    final overlay = Overlay.of(context, rootOverlay: true);
+    _menuKey = key;
+    _menuEntries = entries;
+    _menuAnchor = globalPosition;
+    final existing = _menuEntry;
+    if (existing != null && existing.mounted) {
+      existing.markNeedsBuild();
+    } else {
+      final entry = OverlayEntry(builder: _buildOverlayMenu);
+      _menuEntry = entry;
+      overlay.insert(entry);
+    }
     AppContextMenuRegistry.register(this, () {
-      if (mounted && _menuEntries != null) setState(_closeContextMenu);
+      if (mounted && _menuEntries != null) _closeContextMenu();
     });
+  }
+
+  Widget _buildOverlayMenu(BuildContext overlayContext) {
+    final entries = _menuEntries;
+    if (entries == null) return const SizedBox.shrink();
+    final overlay = Overlay.of(overlayContext, rootOverlay: true);
+    final box = overlay.context.findRenderObject() as RenderBox?;
+    final anchor = box == null ? _menuAnchor : box.globalToLocal(_menuAnchor);
+    return Positioned.fill(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: _onMenuBarrierPointerDown,
+                ),
+              ),
+              _buildContextMenu(context, entries, constraints, anchor),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   void _openContextMenu(String key, Offset globalPosition) {
@@ -577,19 +619,26 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     _menuKey = null;
     _menuEntries = null;
     AppContextMenuRegistry.unregister(this);
+    final entry = _menuEntry;
+    _menuEntry = null;
+    if (entry != null) {
+      entry.remove();
+      entry.dispose();
+    }
   }
 
   void _onMenuBarrierPointerDown(PointerDownEvent event) {
     // Secondary clicks pass through to the row beneath, which replaces the
     // open menu with the menu for the newly clicked entry.
     if (event.buttons == kSecondaryMouseButton) return;
-    setState(_closeContextMenu);
+    _closeContextMenu();
   }
 
   Widget _buildContextMenu(
     BuildContext context,
     List<AppContextMenuEntry> entries,
     BoxConstraints constraints,
+    Offset anchor,
   ) {
     final palette = context.palette;
     const menuWidth = 248.0;
@@ -599,11 +648,11 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     }
     final maxMenuHeight = math.max(80.0, constraints.maxHeight - 8);
     final visibleHeight = math.min(menuHeight, maxMenuHeight);
-    final maxLeft = math.max(4.0, constraints.maxWidth - menuWidth - 4);
-    final left = _menuAnchor.dx.clamp(4.0, maxLeft).toDouble();
-    var top = _menuAnchor.dy;
-    if (top + visibleHeight > constraints.maxHeight - 4)
-      top = _menuAnchor.dy - visibleHeight;
+    final maxLeft = math.max(8.0, constraints.maxWidth - menuWidth - 8);
+    final left = anchor.dx.clamp(8.0, maxLeft).toDouble();
+    var top = anchor.dy;
+    if (top + visibleHeight > constraints.maxHeight - 8)
+      top = anchor.dy - visibleHeight;
     final maxTop = math.max(4.0, constraints.maxHeight - visibleHeight - 4);
     top = top.clamp(4.0, maxTop).toDouble();
 
@@ -613,7 +662,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       child: TapRegion(
         onTapOutside: (event) {
           if ((event.buttons & kSecondaryMouseButton) == 0 && mounted) {
-            setState(_closeContextMenu);
+            _closeContextMenu();
           }
         },
         child: Listener(
@@ -674,7 +723,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       onTap: item.enabled
           ? () {
               final callback = item.onSelected;
-              setState(_closeContextMenu);
+              _closeContextMenu();
               if (callback != null && mounted) {
                 _focusNode.requestFocus();
                 callback();
@@ -739,31 +788,12 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     if (widget.rows.isEmpty) {
       final emptyWidget = widget.empty ?? const SizedBox.shrink();
       if (widget.emptyContextMenuBuilder == null) return emptyWidget;
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final menu = _menuEntries;
-          return Stack(
-            key: _rootKey,
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onSecondaryTapDown: (details) => _openEmptyContextMenu(details.globalPosition),
-                  child: emptyWidget,
-                ),
-              ),
-              if (menu != null) ...[
-                Positioned.fill(
-                  child: Listener(
-                    behavior: HitTestBehavior.translucent,
-                    onPointerDown: _onMenuBarrierPointerDown,
-                  ),
-                ),
-                _buildContextMenu(context, menu, constraints),
-              ],
-            ],
-          );
-        },
+      return SizedBox.expand(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapDown: (details) => _openEmptyContextMenu(details.globalPosition),
+          child: emptyWidget,
+        ),
       );
     }
 
@@ -901,22 +931,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                 ),
               ),
             );
-            final menu = _menuEntries;
-            return Stack(
-              key: _rootKey,
-              children: [
-                Positioned.fill(child: table),
-                if (menu != null) ...[
-                  Positioned.fill(
-                    child: Listener(
-                      behavior: HitTestBehavior.translucent,
-                      onPointerDown: _onMenuBarrierPointerDown,
-                    ),
-                  ),
-                  _buildContextMenu(context, menu, constraints),
-                ],
-              ],
-            );
+            return table;
           },
         ),
       ),
@@ -979,7 +994,6 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                 : SystemMouseCursors.basic),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: col.sortable ? () => widget.onSort(col.id) : null,
         onSecondaryTapDown: widget.headerContextMenuBuilder == null
             ? null
             : (details) => _openHeaderContextMenu(col.id, details.globalPosition),
@@ -1013,7 +1027,33 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned.fill(child: label),
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) {
+                if (event.buttons == kPrimaryButton && col.sortable) {
+                  _headerSortPointer = event.pointer;
+                  _headerSortDownPosition = event.position;
+                } else {
+                  _headerSortPointer = null;
+                  _headerSortDownPosition = null;
+                }
+              },
+              onPointerUp: (event) {
+                final down = _headerSortDownPosition;
+                if (event.pointer == _headerSortPointer && down != null && col.sortable) {
+                  if ((event.position - down).distance <= 8) widget.onSort(col.id);
+                }
+                _headerSortPointer = null;
+                _headerSortDownPosition = null;
+              },
+              onPointerCancel: (_) {
+                _headerSortPointer = null;
+                _headerSortDownPosition = null;
+              },
+              child: label,
+            ),
+          ),
           if (_dragTargetId == col.id)
             Positioned(
               left: _dragInsertAfter ? null : 0,

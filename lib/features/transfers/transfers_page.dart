@@ -209,7 +209,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     final remaining = specs.where((c) => !nextHidden.contains(c.id)).map((c) => c.id).toList();
     var nextSort = _sortField;
     var nextAscending = _sortAscending;
-    if (remaining.isNotEmpty && !remaining.contains(nextSort)) {
+    final hidActiveSort = !currentlyHidden && id == _sortField;
+    if (hidActiveSort && remaining.isNotEmpty && !remaining.contains(nextSort)) {
       nextSort = remaining.first;
       nextAscending = true;
     }

@@ -37,6 +37,7 @@ class FakeQbtServer {
   int _rid = 0;
   Set<String> _lastSentHashes = {};
   int _syncCalls = 0;
+  final Set<String> _dirtyHashes = {};
   int _nextJobId = 1;
   int _nextTaskId = 1;
   int _logTick = 0;
@@ -104,6 +105,9 @@ class FakeQbtServer {
       }
 
       if (request.method == 'GET') return _handleGet(action, query);
+      if (action.startsWith('/torrents/')) {
+        _dirtyHashes.addAll(_torrents.map((t) => t.hash));
+      }
       return _handlePost(action, params, contentType, body, bytes);
     } catch (e, st) {
       stderr.writeln('Fake server error for $path: $e\n$st');
@@ -136,7 +140,10 @@ class FakeQbtServer {
         return _json(_syncData(int.tryParse(query['rid'] ?? '0') ?? 0));
       case '/sync/torrentPeers':
         final hash = query['hash'] ?? '';
-        return _json({'rid': 1, 'peers': _peers[hash] ?? const {}, 'peers_removed': []});
+        final torrent = _find(hash);
+        if (torrent == null) return _json({'rid': 1, 'peers': const <String, dynamic>{}, 'peers_removed': []});
+        final peers = _peers[torrent.hash] ??= _generatePeers(torrent);
+        return _json({'rid': 1, 'peers': peers, 'peers_removed': []});
       case '/transfer/info':
         return _json(_transferInfo());
       case '/transfer/getSpeedLimits':
@@ -632,7 +639,7 @@ class FakeQbtServer {
   int _hashCounter = 1;
   String _newHash() {
     final n = _hashCounter++;
-    return n.toRadixString(16).padLeft(40, 'a');
+    return n.toRadixString(16).padLeft(40, '0');
   }
 
   final Map<String, Map<String, dynamic>> _categoriesMap = {
@@ -773,27 +780,103 @@ class FakeQbtServer {
     });
   }
 
+  // Snapshot of ngosang/trackerslist trackers_best.txt
+  // https://github.com/ngosang/trackerslist/blob/master/trackers_best.txt
+  static const _bestTrackers = [
+    'udp://tracker.opentrackr.org:1337/announce',
+    'udp://open.stealth.si:80/announce',
+    'udp://tracker.torrent.eu.org:451/announce',
+    'udp://open.demonii.com:1337/announce',
+    'udp://open.tracker.cl:1337/announce',
+    'udp://exodus.desync.com:6969/announce',
+    'udp://tracker.qu.ax:6969/announce',
+    'udp://tracker-udp.gbitt.info:80/announce',
+    'udp://tracker.theoks.net:6969/announce',
+    'udp://tracker.corpscorp.online:80/announce',
+    'udp://tracker.startwork.cv:1337/announce',
+    'udp://tracker.bittor.pw:1337/announce',
+    'udp://tracker2.dler.org:80/announce',
+    'udp://tracker.dler.org:6969/announce',
+    'http://tracker.dler.com:6969/announce',
+    'udp://explodie.org:6969/announce',
+    'udp://tracker.t-rb.org:6969/announce',
+    'udp://tracker.ixuexi.click:6969/announce',
+    'udp://tracker.edkj.club:6969/announce',
+    'https://tracker.aburaya.live:443/announce',
+  ];
+
+  void _assignTrackers(_FakeTorrent t) {
+    final seed = _stableSeed('trackers:${t.hash}');
+    final count = _bestTrackers.length;
+    final primary = seed % count;
+    t.tracker = _bestTrackers[primary];
+    final extraCount = 4 + (seed ~/ 7) % 5; // 4–8 extra trackers
+    final extras = <String>[];
+    var index = (primary + 1 + (seed ~/ 13) % (count - 1)) % count;
+    while (extras.length < extraCount && extras.length < count - 1) {
+      if (index != primary && !extras.contains(_bestTrackers[index])) {
+        extras.add(_bestTrackers[index]);
+      }
+      index = (index + 1) % count;
+    }
+    t.extraTrackers = extras;
+  }
+
+  void _ensurePieces(_FakeTorrent t) {
+    if (t.pieceCount > 0 && t.pieceSize > 0) return;
+    const sizes = <int>[
+      16 * 1024,
+      32 * 1024,
+      64 * 1024,
+      128 * 1024,
+      256 * 1024,
+      512 * 1024,
+      1024 * 1024,
+      2 * 1024 * 1024,
+      4 * 1024 * 1024,
+      8 * 1024 * 1024,
+      16 * 1024 * 1024,
+      32 * 1024 * 1024,
+    ];
+    if (t.size <= 0) {
+      t.pieceSize = sizes.first;
+      t.pieceCount = 1;
+      return;
+    }
+    final seed = _stableSeed('pieces:${t.hash.isEmpty ? t.name : t.hash}');
+    final target = 400 + seed % 2600; // realistic target: 400–2999 pieces
+    var chosen = sizes.last;
+    for (final size in sizes) {
+      if ((t.size / size).ceil() <= target) {
+        chosen = size;
+        break;
+      }
+    }
+    t.pieceSize = chosen;
+    t.pieceCount = math.max(1, (t.size / chosen).ceil());
+  }
+
   void _seedTorrents() {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final defs = <({String name, String category, List<String> tags, String state, double progress, double ratio, String tracker, String savePath})>[
       (name: 'ubuntu-24.04.3-desktop-amd64.iso', category: 'Linux', tags: ['iso', 'linux'], state: 'downloading', progress: 0.642, ratio: 0.12, tracker: 'https://releases.ubuntu.com/24.04/ubuntu-24.04.3-desktop-amd64.iso.torrent', savePath: '/downloads/linux'),
       (name: 'debian-13.1.0-amd64-netinst.iso', category: 'Linux', tags: ['iso', 'linux', 'verified'], state: 'uploading', progress: 1.0, ratio: 1.84, tracker: 'http://bttracker.debian.org:6969/announce', savePath: '/downloads/linux'),
       (name: 'Fedora-Workstation-Live-42-1.4.x86_64.iso', category: 'Linux', tags: ['iso', 'linux'], state: 'stalledDL', progress: 0.214, ratio: 0.02, tracker: 'https://torrent.fedoraproject.org:6969/announce', savePath: '/downloads/linux'),
-      (name: 'Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX', category: 'Movies/4K', tags: ['4k', 'hdr', 'movies'], state: 'downloading', progress: 0.783, ratio: 0.31, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/4k'),
-      (name: 'Oppenheimer.2023.1080p.BluRay.x264-SPARKS', category: 'Movies/Drama', tags: ['movies', 'bluray'], state: 'uploading', progress: 1.0, ratio: 2.37, tracker: 'udp://tracker.opentrackr.org:1337/announce', savePath: '/downloads/movies/drama'),
-      (name: 'The.Bear.S04E01.1080p.ATVP.WEB-DL.DDP5.1.H.264-NTb', category: 'Movies/Action', tags: ['tv', '1080p'], state: 'queuedDL', progress: 0.0, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/action'),
-      (name: 'Severance.S02E07.2160p.ATVP.WEB-DL.DDP5.1.HDR.HEVC-NTb', category: 'Movies/4K', tags: ['tv', '4k', 'hdr'], state: 'stoppedDL', progress: 0.436, ratio: 0.08, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/4k'),
-      (name: 'Dark.Side.of.the.Moon.50th.Anniversary.FLAC', category: 'Music', tags: ['flac', 'music'], state: 'stoppedUP', progress: 1.0, ratio: 3.12, tracker: 'udp://tracker.example:1337/announce', savePath: '/downloads/music'),
-      (name: 'The.Pragmatic.Programmer.20th.Anniversary.epub', category: 'Books', tags: ['ebook'], state: 'uploading', progress: 1.0, ratio: 0.94, tracker: 'https://tracker.example/announce', savePath: '/downloads/books'),
-      (name: 'Blender.Open.Movie.Sintel.4K.x265', category: 'Movies/Action', tags: ['4k', 'creative-commons'], state: 'downloading', progress: 0.127, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/action'),
-      (name: 'libtorrent-rasterbar-2.0.11.tar.gz', category: 'Software', tags: ['source'], state: 'uploading', progress: 1.0, ratio: 1.12, tracker: 'https://tracker.example/announce', savePath: '/downloads/software'),
+      (name: 'Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie', category: 'Movies/4K', tags: ['4k', 'creative-commons', 'movies'], state: 'downloading', progress: 0.783, ratio: 0.31, tracker: 'udp://tracker.opentrackr.org:1337/announce', savePath: '/downloads/movies/4k'),
+      (name: 'Tears.of.Steel.2012.1080p.Blender.Open.Movie', category: 'Movies/Drama', tags: ['movies', 'creative-commons'], state: 'uploading', progress: 1.0, ratio: 2.37, tracker: 'udp://tracker.opentrackr.org:1337/announce', savePath: '/downloads/movies/drama'),
+      (name: 'Cosmos.Laundromat.2015.1080p.Blender.Open.Movie', category: 'Movies/Action', tags: ['movies', 'creative-commons'], state: 'queuedDL', progress: 0.0, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/action'),
+      (name: 'Sintel.2010.2160p.Blender.Open.Movie', category: 'Movies/4K', tags: ['movies', '4k', 'creative-commons'], state: 'stoppedDL', progress: 0.436, ratio: 0.08, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/4k'),
+      (name: 'Musopen.Public.Domain.Symphony.No.5.24bit.FLAC', category: 'Music', tags: ['flac', 'public-domain'], state: 'stoppedUP', progress: 1.0, ratio: 3.12, tracker: 'udp://tracker.example:1337/announce', savePath: '/downloads/music'),
+      (name: 'Project.Gutenberg.Art.of.War.epub', category: 'Books', tags: ['ebook', 'public-domain'], state: 'uploading', progress: 1.0, ratio: 0.94, tracker: 'https://tracker.example/announce', savePath: '/downloads/books'),
+      (name: 'Blender.Open.Movie.Spring.4K.x265', category: 'Movies/Action', tags: ['4k', 'creative-commons'], state: 'downloading', progress: 0.127, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/action'),
+      (name: 'libtorrent-rasterbar-2.0.11.tar.gz', category: 'Software', tags: ['source', 'open-source'], state: 'uploading', progress: 1.0, ratio: 1.12, tracker: 'https://tracker.example/announce', savePath: '/downloads/software'),
       (name: 'Raspberry.Pi.OS-2026-11-19-arm64-lite.img.xz', category: 'Linux', tags: ['iso', 'linux', 'arm64'], state: 'forcedDL', progress: 0.521, ratio: 0.06, tracker: 'https://tracker.example/announce', savePath: '/downloads/linux'),
-      (name: 'NASA.Artemis.II.Launch.2160p.60fps', category: 'Movies/4K', tags: ['4k', 'space'], state: 'forcedUP', progress: 1.0, ratio: 0.63, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/4k'),
+      (name: 'NASA.Artemis.II.Launch.2160p.60fps', category: 'Movies/4K', tags: ['4k', 'space', 'public-domain'], state: 'forcedUP', progress: 1.0, ratio: 0.63, tracker: 'https://tracker.example/announce', savePath: '/downloads/movies/4k'),
       (name: 'Arch.Linux.2026.12.01.x86_64.iso', category: 'Linux', tags: ['iso', 'linux'], state: 'metaDL', progress: 0.0, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/linux'),
-      (name: 'Proxmox.VE.9.1.iso', category: 'Software', tags: ['iso', 'homelab'], state: 'pausedDL', progress: 0.302, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/software'),
-      (name: 'Wikipedia.Dump.enwiki.20261201.zim', category: 'Books', tags: ['archive', 'knowledge'], state: 'error', progress: 0.017, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/books'),
-      (name: 'RustRover-2026.3.dmg', category: 'Software', tags: ['dev-tools'], state: 'checkingUP', progress: 0.91, ratio: 0.42, tracker: 'https://tracker.example/announce', savePath: '/downloads/software'),
-      (name: 'Live.At.Pompeii.1972.Remaster.24bit.FLAC', category: 'Music', tags: ['flac', 'music'], state: 'stalledUP', progress: 1.0, ratio: 1.46, tracker: 'udp://tracker.example:1337/announce', savePath: '/downloads/music'),
+      (name: 'Proxmox.VE.9.1.iso', category: 'Software', tags: ['iso', 'homelab', 'open-source'], state: 'pausedDL', progress: 0.302, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/software'),
+      (name: 'Wikipedia.Dump.enwiki.20261201.zim', category: 'Books', tags: ['archive', 'knowledge', 'creative-commons'], state: 'error', progress: 0.017, ratio: 0.0, tracker: 'https://tracker.example/announce', savePath: '/downloads/books'),
+      (name: 'LibreOffice.25.8.2.Linux.x86_64.tar.gz', category: 'Software', tags: ['office', 'open-source'], state: 'checkingUP', progress: 0.91, ratio: 0.42, tracker: 'https://tracker.example/announce', savePath: '/downloads/software'),
+      (name: 'Musopen.Public.Domain.Beethoven.Symphony.No.9.FLAC', category: 'Music', tags: ['flac', 'public-domain'], state: 'stalledUP', progress: 1.0, ratio: 1.46, tracker: 'udp://tracker.example:1337/announce', savePath: '/downloads/music'),
     ];
     for (var i = 0; i < defs.length; i++) {
       final d = defs[i];
@@ -807,12 +890,13 @@ class FakeQbtServer {
         ratio: d.ratio,
         tracker: d.tracker,
       )
+        ..seedIndex = i
         ..savePath = d.savePath
         ..size = (350 + (i * 7331) % 18000) * 1024 * 1024
         ..addedOn = now - (i + 1) * 3700 - 1200
         ..completionOn = d.progress >= 1 ? now - (i + 1) * 1800 : 0
         ..extraTrackers = ['https://backup.tracker.example/announce']
-        ..comment = i % 4 == 0 ? 'Demo torrent for vTorrent development' : ''
+        ..comment = i % 4 == 0 ? 'Open-licensed demo torrent for vTorrent development' : ''
         ..numSeeds = (i * 7 + 3) % 42
         ..numComplete = 12 + (i * 13) % 120
         ..numLeechers = (i * 5 + 1) % 24
@@ -839,12 +923,262 @@ class FakeQbtServer {
       if (d.state == 'uploading' || d.state == 'forcedUP') t.upSpeed = 180 * 1024 + _random.nextInt(1200 * 1024);
       if (d.state == 'downloading' || d.state == 'forcedDL') t.dlSpeed = 2 * 1024 * 1024 + _random.nextInt(6 * 1024 * 1024);
       if (d.state == 'metaDL') t.name = '[METADATA] ' + d.name.substring(0, 6);
+      _assignTrackers(t);
+      _ensurePieces(t);
       _torrents.add(t);
-      final a = {'ip': '203.0.113.${11 + i}', 'port': 51413 + i, 'client': 'qBittorrent/5.3.1', 'flags': 'D X', 'flags_desc': 'D X', 'progress': 0.42 + i * 0.02, 'dl_speed': 240 * 1024, 'up_speed': 48 * 1024, 'downloaded': 42000000, 'uploaded': 12000000, 'relevance': 0.9, 'country': 'United States', 'country_code': 'US', 'connection_type': 'uTP', 'files': 12};
-      final b = {'ip': '198.51.100.${21 + i}', 'port': 6881, 'client': 'libtorrent/2.0.11', 'flags': 'u', 'flags_desc': 'u', 'progress': 1.0, 'dl_speed': 0, 'up_speed': 512 * 1024, 'downloaded': 0, 'uploaded': 78000000, 'relevance': 1.0, 'country': 'Germany', 'country_code': 'DE', 'connection': 'TCP', 'host_name': 'seed-${i + 1}.example', 'files': 3};
-      final c = {'ip': '192.0.2.${31 + i}', 'port': 49152, 'client': 'Transmission 4.1.0', 'flags': 'd K', 'flags_desc': 'd K', 'progress': 0.77, 'dl_speed': 96 * 1024, 'up_speed': 0, 'downloaded': 12000000, 'uploaded': 2400000, 'relevance': 0.55, 'country': 'Netherlands', 'country_code': 'NL', 'connection_type': 'uTP', 'files': 7};
-      _peers[t.hash] = {'${a['ip']}:${a['port']}': a, '${b['ip']}:${b['port']}': b, '${c['ip']}:${c['port']}': c};
     }
+
+    const openProjects = [
+      'ubuntu-server', 'debian-dvd', 'fedora-server', 'linux-mint', 'kali-linux', 'alpine-linux', 'tails-amd64',
+      'freebsd-disc1', 'openbsd-install', 'rocky-linux', 'almalinux', 'opensuse-leap', 'raspberry-pi-os', 'proxmox-ve',
+      'truenas-scale', 'pfsense-ce', 'opnsense', 'nextcloud-server', 'mastodon', 'postgresql', 'mariadb-server', 'redis',
+      'python', 'rust-toolchain', 'go', 'nodejs', 'openjdk', 'llvm', 'gcc', 'linux-kernel', 'git', 'docker-ce',
+      'podman', 'kubernetes', 'ansible', 'terraform', 'grafana', 'prometheus', 'influxdb', 'wireshark', 'keepassxc',
+      'thunderbird', 'firefox-esr', 'librewolf', 'signal-desktop', 'joplin', 'calibre', 'kdenlive', 'shotcut', 'audacity',
+      'ardour', 'lmms', 'musescore', 'stellarium', 'qgis', 'freecad', 'openscad', 'kicad', 'godot-engine', 'blender',
+      'gimp', 'krita', 'inkscape', 'libreoffice', 'vlc', 'obs-studio', 'home-assistant', 'openstreetmap-extract',
+    ];
+    const ccMovies = [
+      'Big.Buck.Bunny', 'Sintel', 'Tears.of.Steel', 'Cosmos.Laundromat', 'Elephants.Dream', 'Spring', 'Caminandes.Llamigos',
+      'Hero', 'Coffee.Run', 'Agent.327', 'Charge', 'Glass.Half', 'Sprite.Fright', 'Wing.It', 'Polar.Bear',
+      'Public.Domain.Film.Festival', 'NASA.Public.Domain.Footage', 'Open.Movie.Archive',
+    ];
+    const ccMusic = [
+      'Musopen.Public.Domain.Symphony', 'Free.Music.Archive.Acoustic.Sessions', 'Musopen.Chamber.Works',
+      'Creative.Commons.Jazz.Collection', 'Open.Score.Film.Edition', 'Public.Domain.Piano.Recitals',
+      'Musopen.Orchestral.Edition', 'Free.Music.Archive.Electronic.Collection',
+    ];
+    const ccBooks = [
+      'Project.Gutenberg.Classics.Collection', 'LibriVox.Audiobook.Collection', 'OpenStax.Textbook.Library',
+      'MIT.OpenCourseWare.Lecture.Notes', 'Public.Domain.Poetry.Anthology', 'Open.Access.Science.Journals',
+    ];
+    const openTrackers = [
+      'udp://tracker.opentrackr.org:1337/announce',
+      'udp://open.stealth.si:80/announce',
+      'https://academictorrents.com/announce.php',
+      'udp://tracker.torrent.eu.org:451/announce',
+      'https://tracker.example/announce',
+    ];
+    final states = ['downloading', 'uploading', 'stalledDL', 'stoppedUP', 'stoppedDL', 'queuedDL', 'forcedDL', 'forcedUP', 'checkingUP', 'pausedDL', 'error', 'metaDL', 'stalledUP'];
+    final seenNames = defs.map((d) => d.name).toSet();
+    const targetCount = 1000;
+    for (var j = defs.length; j < targetCount; j++) {
+      final kind = j % 12;
+      String name;
+      String category;
+      List<String> tags;
+      String savePath;
+      if (kind < 5) {
+        final project = openProjects[j % openProjects.length];
+        final ver = '${1 + (j ~/ 7) % 9}.${j % 7}.${j % 5}';
+        final suffix = switch (kind) {
+          0 => '-amd64.iso',
+          1 => '-x86_64.AppImage',
+          2 => '-source.tar.gz',
+          3 => '-amd64.deb',
+          _ => '-linux-x86_64.tar.xz',
+        };
+        name = '$project-$ver$suffix';
+        category = kind == 0 ? 'Linux' : 'Software';
+        tags = ['open-source', kind == 0 ? 'iso' : 'software'];
+        savePath = kind == 0 ? '/downloads/linux' : '/downloads/software';
+      } else if (kind < 8) {
+        final movie = ccMovies[j % ccMovies.length];
+        final res = ['1080p', '2160p', '4K'][j % 3];
+        final year = 1990 + (j * 7) % 36;
+        name = '$movie.$year.$res.Blender.Open.Movie';
+        category = j.isEven ? 'Movies/4K' : 'Movies/Drama';
+        tags = ['creative-commons', 'movies', res.toLowerCase()];
+        savePath = j.isEven ? '/downloads/movies/4k' : '/downloads/movies/drama';
+      } else if (kind < 10) {
+        final album = ccMusic[j % ccMusic.length];
+        final edition = '${1980 + (j * 5) % 45}.Edition.${1 + j % 12}';
+        name = '$album.$edition.FLAC';
+        category = 'Music';
+        tags = ['flac', 'creative-commons', 'music'];
+        savePath = '/downloads/music';
+      } else {
+        final book = ccBooks[j % ccBooks.length];
+        final year = 2000 + (j * 3) % 27;
+        name = '$book.$year.${switch (j % 3) { 0 => 'epub', 1 => 'pdf', _ => 'mp3' }}';
+        category = 'Books';
+        tags = ['public-domain', 'ebook'];
+        savePath = '/downloads/books';
+      }
+      if (!seenNames.add(name)) name = '$name.${j + 1}';
+      final state = states[(j * 7 + 3) % states.length];
+      final complete = state == 'uploading' || state == 'forcedUP' || state == 'stalledUP' || state == 'stoppedUP' || state == 'checkingUP';
+      final progress = complete ? 1.0 : (state == 'queuedDL' || state == 'metaDL' ? 0.0 : (0.02 + ((j * 37) % 94) / 100.0));
+      final ratio = complete ? ((j * 17) % 320) / 100.0 : ((j * 7) % 60) / 100.0;
+      final t = _FakeTorrent(
+        hash: _newHash(),
+        name: name,
+        category: category,
+        tags: tags,
+        state: state,
+        progress: progress,
+        ratio: ratio,
+        tracker: openTrackers[j % openTrackers.length],
+      )
+        ..seedIndex = j
+        ..savePath = savePath
+        ..size = (120 + ((j * 7919) % 60000)) * 1024 * 1024
+        ..addedOn = now - 120000 - j * 900
+        ..completionOn = progress >= 1 ? now - 60000 - j * 450 : 0
+        ..extraTrackers = j % 4 == 0 ? ['https://backup.tracker.example/announce'] : []
+        ..comment = j % 9 == 0 ? 'Open-licensed demo torrent for vTorrent development' : ''
+        ..numSeeds = (j * 11 + 5) % 180
+        ..numComplete = 24 + (j * 13) % 900
+        ..numLeechers = (j * 5 + 2) % 90
+        ..numIncomplete = 30 + (j * 17) % 600
+        ..forceStart = state.startsWith('forced')
+        ..sequential = j % 31 == 0
+        ..firstLast = j % 47 == 0
+        ..autoTmm = category.startsWith('Movies/')
+        ..seedingTime = progress >= 1 ? 3600 + (j % 72) * 1800 : 0
+        ..ratioLimit = j % 53 == 0 ? 2.0 : -2
+        ..seedingTimeLimit = -2
+        ..inactiveSeedingTimeLimit = -2
+        ..shareLimitAction = 'Default'
+        ..shareLimitsMode = 'Default'
+        ..errorDetail = state == 'error' ? 'File write error: disk full?' : ''
+        ..infohashV1 = _newHash()
+        ..infohashV2 = 'e'.padLeft(40, '0');
+      t.amountLeft = (t.size * (1 - t.progress)).round();
+      t.downloaded = (t.size * t.progress).round();
+      t.uploaded = (t.downloaded * t.ratio).round();
+      if (state == 'downloading' || state == 'forcedDL') t.dlSpeed = 512 * 1024 + _random.nextInt(6 * 1024 * 1024);
+      if (state == 'uploading' || state == 'forcedUP') t.upSpeed = 96 * 1024 + _random.nextInt(900 * 1024);
+      _assignTrackers(t);
+      _ensurePieces(t);
+      _torrents.add(t);
+    }
+  }
+
+  int _stableSeed(String text) {
+    var hash = 2166136261;
+    for (final code in text.codeUnits) {
+      hash ^= code;
+      hash = (hash * 16777619) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
+  Map<String, dynamic> _generatePeers(_FakeTorrent t) {
+    final rng = math.Random(_stableSeed('peers:${t.hash}'));
+    final peers = <String, dynamic>{};
+    final i = t.seedIndex;
+    final a = {
+      'ip': '203.0.113.${11 + (i % 200)}',
+      'port': 51413 + (i % 5000),
+      'client': 'qBittorrent/5.3.1',
+      'flags': 'D X',
+      'flags_desc': 'D X',
+      'progress': (0.42 + (i % 20) * 0.02).clamp(0.0, 1.0),
+      'dl_speed': 240 * 1024,
+      'up_speed': 48 * 1024,
+      'downloaded': 42000000,
+      'uploaded': 12000000,
+      'relevance': 0.9,
+      'country': 'United States',
+      'country_code': 'US',
+      'connection_type': 'uTP',
+      'files': 12,
+    };
+    final b = {
+      'ip': '198.51.100.${21 + (i % 200)}',
+      'port': 6881,
+      'client': 'libtorrent/2.0.11',
+      'flags': 'u',
+      'flags_desc': 'u',
+      'progress': 1.0,
+      'dl_speed': 1,
+      'up_speed': 512 * 1024,
+      'downloaded': 0,
+      'uploaded': 78000000,
+      'relevance': 1.0,
+      'country': 'Germany',
+      'country_code': 'DE',
+      'connection': 'TCP',
+      'host_name': 'seed-${i + 1}.example',
+      'files': 3,
+    };
+    final c = {
+      'ip': '192.0.2.${31 + (i % 200)}',
+      'port': 49152,
+      'client': 'Transmission 4.1.0',
+      'flags': 'd K',
+      'flags_desc': 'd K',
+      'progress': 0.77,
+      'dl_speed': 96 * 1024,
+      'up_speed': 0,
+      'downloaded': 12000000,
+      'uploaded': 2400000,
+      'relevance': 0.55,
+      'country': 'Netherlands',
+      'country_code': 'NL',
+      'connection_type': 'uTP',
+      'files': 7,
+    };
+    peers['${a['ip']}:${a['port']}'] = a;
+    peers['${b['ip']}:${b['port']}'] = b;
+    peers['${c['ip']}:${c['port']}'] = c;
+
+    const clients = [
+      'qBittorrent/5.3.1', 'qBittorrent/5.2.2', 'qBittorrent/5.0.4', 'qBittorrent/4.6.7', 'libtorrent/2.0.11',
+      'Transmission 4.1.0', 'Transmission 4.0.6', 'Deluge 2.1.1', 'rTorrent 0.10.0', 'kTorrent 24.02',
+      'aria2 1.37.0', 'Tixati 3.29', 'WebTorrent 1.9', 'µTorrent 3.6', 'qBittorrent/5.1.4',
+    ];
+    const flags = ['D', 'd', 'U', 'u', 'D U', 'd u', 'S', 'D S', 'K', 'D K', 'E', 'I', '?'];
+    const flagDescs = ['Downloading', 'Downloading', 'Uploading', 'Uploading', 'Downloading · Uploading', 'Downloading · Uploading', 'Seed', 'Downloading · Seed', 'Kademlia', 'Downloading · Kademlia', 'Encrypted', 'Incoming', 'Unknown'];
+    const countries = [
+      ('United States', 'US'), ('Germany', 'DE'), ('Netherlands', 'NL'), ('France', 'FR'), ('United Kingdom', 'GB'),
+      ('Canada', 'CA'), ('Japan', 'JP'), ('Sweden', 'SE'), ('Switzerland', 'CH'), ('Australia', 'AU'),
+      ('Brazil', 'BR'), ('India', 'IN'), ('Poland', 'PL'), ('Spain', 'ES'), ('Finland', 'FI'), ('Norway', 'NO'),
+      ('South Korea', 'KR'), ('Singapore', 'SG'), ('Czechia', 'CZ'), ('Austria', 'AT'),
+    ];
+    for (var k = 0; k < 27; k++) {
+      final net = k % 3;
+      final octet = 60 + ((i * 3 + k * 5) % 180);
+      final ip = switch (net) {
+        0 => '203.0.113.$octet',
+        1 => '198.51.100.$octet',
+        _ => '192.0.2.$octet',
+      };
+      var port = 1024 + rng.nextInt(64000);
+      while (peers.containsKey('$ip:$port')) {
+        port = 1024 + rng.nextInt(64000);
+      }
+      final progress = rng.nextDouble();
+      final dl = 0;
+      final up = rng.nextInt(900 * 1024);
+      final client = clients[(rng.nextInt(clients.length) + k + i) % clients.length];
+      final fi = rng.nextInt(flags.length);
+      final country = countries[(rng.nextInt(countries.length) + k) % countries.length];
+      final tcp = rng.nextBool();
+      final downloaded = dl > 0 ? rng.nextInt(8000 * 1024) * 1024 : 0;
+      final uploaded = up > 0 ? rng.nextInt(3000 * 1024) * 1024 : 0;
+      final files = 1 + rng.nextInt(24);
+      peers['$ip:$port'] = {
+        'ip': ip,
+        'port': port,
+        'client': client,
+        'flags': flags[fi],
+        'flags_desc': flagDescs[fi],
+        'progress': progress,
+        'dl_speed': dl,
+        'up_speed': up,
+        'downloaded': downloaded,
+        'uploaded': uploaded,
+        'relevance': double.parse(rng.nextDouble().toStringAsFixed(2)),
+        'country': country.$1,
+        'country_code': country.$2,
+        if (tcp) 'connection': 'TCP' else 'connection_type': 'uTP',
+        if (k % 6 == 0) 'host_name': 'peer-${i + 1}-$k.example',
+        'files': files,
+      };
+    }
+    return peers;
   }
 
   void _seedSearch() {
@@ -857,18 +1191,18 @@ class FakeQbtServer {
       ('ubuntu-24.04.3-desktop-amd64.iso', 5905580032, 184, 23, 'demo', 'https://demo.example/t/ubuntu-24.04.3.torrent', 'https://demo.example/details/1'),
       ('debian-13.1.0-amd64-DVD-1.iso', 4123168604, 96, 12, 'linuxiso', 'magnet:?xt=urn:btih:1111111111111111111111111111111111111111&dn=debian-13.1.0-amd64-DVD-1.iso', 'https://isos.example/debian-13'),
       ('Linux.Mint.22.2.Cinnamon.64bit.iso', 3145728000, 142, 19, 'linuxiso', 'magnet:?xt=urn:btih:2222222222222222222222222222222222222222&dn=Linux.Mint.22.2.Cinnamon.64bit.iso', 'https://isos.example/mint'),
-      ('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX', 16106127360, 412, 87, 'demo', 'magnet:?xt=urn:btih:3333333333333333333333333333333333333333&dn=Dune.Part.Two.2024.2160p.WEB-DL', 'https://demo.example/details/4'),
-      ('Oppenheimer.2023.2160p.UHD.BluRay.REMUX.HDR.HEVC', 68719476736, 231, 64, 'demo', 'magnet:?xt=urn:btih:4444444444444444444444444444444444444444&dn=Oppenheimer.2023.2160p.UHD.BluRay.REMUX', 'https://demo.example/details/5'),
-      ('The.Bear.S04E02.1080p.ATVP.WEB-DL.DDP5.1.H.264-NTb', 2147483648, 318, 41, 'demo', 'magnet:?xt=urn:btih:5555555555555555555555555555555555555555&dn=The.Bear.S04E02.1080p', 'https://demo.example/details/6'),
-      ('Severance.S02E08.2160p.ATVP.WEB-DL.DDP5.1.HDR.HEVC-NTb', 4831838208, 205, 33, 'demo', 'magnet:?xt=urn:btih:6666666666666666666666666666666666666666&dn=Severance.S02E08.2160p', 'https://demo.example/details/7'),
+      ('Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie', 16106127360, 412, 87, 'demo', 'magnet:?xt=urn:btih:3333333333333333333333333333333333333333&dn=Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie', 'https://demo.example/details/4'),
+      ('Tears.of.Steel.2012.1080p.Blender.Open.Movie', 68719476736, 231, 64, 'demo', 'magnet:?xt=urn:btih:4444444444444444444444444444444444444444&dn=Tears.of.Steel.2012.1080p.Blender.Open.Movie', 'https://demo.example/details/5'),
+      ('Cosmos.Laundromat.2015.1080p.Blender.Open.Movie', 2147483648, 318, 41, 'demo', 'magnet:?xt=urn:btih:5555555555555555555555555555555555555555&dn=The.Bear.S04E02.1080p', 'https://demo.example/details/6'),
+      ('Sintel.2010.2160p.Blender.Open.Movie', 4831838208, 205, 33, 'demo', 'magnet:?xt=urn:btih:6666666666666666666666666666666666666666&dn=Sintel.2010.2160p.Blender.Open.Movie', 'https://demo.example/details/7'),
       ('Fedora-Workstation-Live-42-1.4.x86_64.iso', 2684354560, 88, 9, 'linuxiso', 'https://isos.example/fedora-42.torrent', 'https://isos.example/fedora-42'),
       ('Arch.Linux.2026.12.01.x86_64.iso', 1468006400, 67, 5, 'linuxiso', 'magnet:?xt=urn:btih:7777777777777777777777777777777777777777&dn=Arch.Linux.2026.12.01', 'https://isos.example/arch'),
       ('Proxmox.VE.9.1.iso', 1887436800, 54, 8, 'linuxiso', 'magnet:?xt=urn:btih:8888888888888888888888888888888888888888&dn=Proxmox.VE.9.1', 'https://isos.example/proxmox'),
-      ('Blade.Runner.2049.2017.1080p.BluRay.x264', 12884901888, 156, 27, 'demo', 'magnet:?xt=urn:btih:9999999999999999999999999999999999999999&dn=Blade.Runner.2049.2017.1080p', 'https://demo.example/details/11'),
-      ('The.Last.of.Us.S02E03.1080p.WEB-DL.DDP5.1.H.264', 3221225472, 274, 52, 'demo', 'magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&dn=The.Last.of.Us.S02E03', 'https://demo.example/details/12'),
+      ('Elephants.Dream.2006.1080p.Blender.Open.Movie', 12884901888, 156, 27, 'demo', 'magnet:?xt=urn:btih:9999999999999999999999999999999999999999&dn=Elephants.Dream.2006.1080p.Blender.Open.Movie', 'https://demo.example/details/11'),
+      ('Spring.2019.1080p.Blender.Open.Movie', 3221225472, 274, 52, 'demo', 'magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&dn=Spring.2019.1080p.Blender.Open.Movie', 'https://demo.example/details/12'),
       ('Ubuntu.Server.24.04.3.LTS.amd64.iso', 2415919104, 73, 6, 'linuxiso', 'https://isos.example/ubuntu-server.torrent', 'https://isos.example/ubuntu-server'),
       ('Kali.Linux.2026.4.Installer.amd64.iso', 4294967296, 102, 14, 'linuxiso', 'magnet:?xt=urn:btih:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&dn=Kali.Linux.2026.4', 'https://isos.example/kali'),
-      ('Friends.S01.1080p.BluRay.x265.10bit', 28991029248, 188, 39, 'demo', 'magnet:?xt=urn:btih:cccccccccccccccccccccccccccccccccccccccc&dn=Friends.S01.1080p.BluRay', 'https://demo.example/details/15'),
+      ('NASA.Public.Domain.Footage.Collection.1080p', 28991029248, 188, 39, 'demo', 'magnet:?xt=urn:btih:cccccccccccccccccccccccccccccccccccccccc&dn=NASA.Public.Domain.Footage.Collection.1080p', 'https://demo.example/details/15'),
       ('Debian.13.1.0.amd64.Netinst.iso', 734003200, 61, 4, 'linuxiso', 'magnet:?xt=urn:btih:dddddddddddddddddddddddddddddddddddddddd&dn=Debian.13.1.0.amd64.Netinst', 'https://isos.example/debian-netinst'),
     ];
     for (final d in defs) {
@@ -927,8 +1261,8 @@ class FakeQbtServer {
       },
       'Media': {
         'Example Torrents': _feed('Example Torrents', mediaFeed, [
-          _article('med-1', 'Dune: Part Two — 4K HDR release', '2160p WEB-DL with Dolby Vision and Atmos audio.', torrentURL: 'magnet:?xt=urn:btih:4040404040404040404040404040404040404040&dn=Dune.Part.Two.2024.2160p', link: 'https://media.example.org/dune', hoursAgo: 2),
-          _article('med-2', 'Severance S02E08 — 2160p', 'Season two continues with a 4K HDR release.', torrentURL: 'magnet:?xt=urn:btih:5050505050505050505050505050505050505050&dn=Severance.S02E08.2160p', link: 'https://media.example.org/severance', hoursAgo: 7),
+          _article('med-1', 'Big Buck Bunny — 4K 60fps open movie', 'Blender Foundation Creative Commons open movie in 2160p.', torrentURL: 'magnet:?xt=urn:btih:4040404040404040404040404040404040404040&dn=Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie', link: 'https://media.example.org/big-buck-bunny', hoursAgo: 2),
+          _article('med-2', 'Sintel — 2160p open movie', 'Blender Foundation Creative Commons open movie in 2160p.', torrentURL: 'magnet:?xt=urn:btih:5050505050505050505050505050505050505050&dn=Sintel.2010.2160p.Blender.Open.Movie', link: 'https://media.example.org/sintel', hoursAgo: 7),
           _article('med-3', 'NASA Artemis II launch — 60fps 4K', 'Public domain launch footage in 4K 60fps.', torrentURL: 'magnet:?xt=urn:btih:6060606060606060606060606060606060606060&dn=NASA.Artemis.II.Launch.2160p.60fps', link: 'https://media.example.org/artemis', isRead: true, hoursAgo: 20),
         ]),
       },
@@ -988,7 +1322,7 @@ class FakeQbtServer {
       (4, 'Tracker warning: https://tracker.example/announce — connection timed out, retrying', 1800),
       (2, 'Resumed torrent: Arch.Linux.2026.12.01.x86_64.iso', 900),
       (4, 'An I/O error occurred for torrent Wikipedia.Dump.enwiki.20261201.zim: disk full?', 300),
-      (1, 'Added torrent: Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX', 120),
+      (1, 'Added torrent: Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie', 120),
     ];
     for (var i = 0; i < messages.length; i++) {
       _mainLog.add({'id': i, 'message': messages[i].$2, 'timestamp': now - messages[i].$3, 'type': messages[i].$1});
@@ -1019,15 +1353,22 @@ class FakeQbtServer {
   Map<String, dynamic> _syncData(int rid) {
     _syncCalls++;
     final full = rid == 0 || rid != _rid;
+    if (full) _dirtyHashes.clear();
     _simulate();
     _rid++;
     final currentHashes = _torrents.map((t) => t.hash).toSet();
+    final added = currentHashes.difference(_lastSentHashes);
     final removed = full ? <String>[] : _lastSentHashes.difference(currentHashes).toList();
+    final changed = full ? currentHashes : {..._dirtyHashes, ...added};
+    _dirtyHashes.clear();
     _lastSentHashes = currentHashes;
     return {
       'rid': _rid,
       if (full) 'full_update': true,
-      'torrents': {for (final t in _torrents) t.hash: t.toJson()},
+      'torrents': {
+        for (final t in _torrents)
+          if (full || changed.contains(t.hash)) t.hash: t.toJson(),
+      },
       'torrents_removed': removed,
       'categories': _categories(),
       'categories_removed': <String>[],
@@ -1040,14 +1381,18 @@ class FakeQbtServer {
   void _simulate() {
     if (!_sessionRunning) {
       for (final t in _torrents) {
-        t.dlSpeed = 0;
-        t.upSpeed = 0;
+        if (t.dlSpeed != 0 || t.upSpeed != 0) {
+          _dirtyHashes.add(t.hash);
+          t.dlSpeed = 0;
+          t.upSpeed = 0;
+        }
       }
       return;
     }
     for (final t in _torrents) {
       final state = t.state.toLowerCase();
       if (state == 'downloading' || state == 'forceddl') {
+        _dirtyHashes.add(t.hash);
         if (_syncCalls % 2 == 0) {
           t.progress = math.min(0.985, t.progress + 0.0006 + _random.nextDouble() * 0.0012);
         }
@@ -1056,11 +1401,13 @@ class FakeQbtServer {
         t.numSeeds = math.max(1, t.numSeeds + _random.nextInt(5) - 2);
         t.numLeechers = math.max(0, t.numLeechers + _random.nextInt(5) - 2);
       } else if (state == 'uploading' || state == 'forcedup' || state == 'stalledup') {
+        _dirtyHashes.add(t.hash);
         t.upSpeed = state == 'stalledup' ? (_syncCalls % 3 == 0 ? (90 * 1024 + _random.nextInt(300 * 1024)) : 0) : (120 * 1024 + _random.nextDouble() * 2.2 * 1024 * 1024).round();
         t.dlSpeed = 0;
         t.ratio += t.upSpeed / (900 * 1024 * 1024);
         t.seedingTime += 2;
       } else if (state == 'checkingup') {
+        _dirtyHashes.add(t.hash);
         if (_syncCalls % 3 == 0) t.progress = math.min(1.0, t.progress + 0.04);
         if (t.progress >= 1.0) t.state = 'stoppedUP';
       }
@@ -1147,6 +1494,7 @@ class FakeQbtServer {
   Map<String, dynamic> _properties(String hash) {
     final t = _find(hash);
     if (t == null) return {};
+    _ensurePieces(t);
     return {
       'hash': t.hash,
       'name': t.name,
@@ -1162,9 +1510,9 @@ class FakeQbtServer {
       'seeds_total': t.numComplete,
       'peers': t.numLeechers,
       'peers_total': t.numIncomplete,
-      'pieces_num': 256,
-      'pieces_have': (t.progress * 256).floor(),
-      'pieces_size': (t.size / 256).round(),
+      'pieces_num': t.pieceCount,
+      'pieces_have': (t.progress.clamp(0.0, 1.0) * t.pieceCount).floor(),
+      'pieces_size': t.pieceSize,
       'is_private': 0,
       'created_by': 'vTorrent demo data',
       'creation_date': t.addedOn - 3600,
@@ -1172,16 +1520,75 @@ class FakeQbtServer {
     };
   }
 
+  List<String> _fileLayout(_FakeTorrent t) {
+    final lower = t.name.toLowerCase();
+    final single = lower.endsWith('.iso') ||
+        lower.endsWith('.img.xz') ||
+        lower.endsWith('.zim') ||
+        lower.endsWith('.epub') ||
+        lower.endsWith('.pdf') ||
+        lower.endsWith('.tar.gz') ||
+        lower.endsWith('.tar.xz');
+    if (single) return [t.name];
+    if (t.category == 'Music' || lower.endsWith('.flac') || lower.endsWith('.mp3')) {
+      if (lower.endsWith('.mp3')) {
+        return [
+          '${t.name}/Chapters/Chapter 01 - Introduction.mp3',
+          '${t.name}/Chapters/Chapter 02 - Main Themes.mp3',
+          '${t.name}/Chapters/Chapter 03 - Conclusion.mp3',
+          '${t.name}/Cover.jpg',
+          '${t.name}/README.txt',
+        ];
+      }
+      return [
+        '${t.name}/Disc 1/01 - Opening Movement.flac',
+        '${t.name}/Disc 1/02 - Andante.flac',
+        '${t.name}/Disc 2/01 - Finale.flac',
+        '${t.name}/Scans/Booklet.pdf',
+        '${t.name}/README.txt',
+      ];
+    }
+    if (t.category.startsWith('Movies') || lower.contains('.1080p') || lower.contains('.2160p') || lower.contains('.4k') || lower.contains('movie') || lower.contains('footage')) {
+      final longExtra = '${t.name}/Extras/Behind.The.Scenes/The.Making.Of.${t.name}.Full.Length.Documentary.1080p.mkv';
+      return [
+        '${t.name}/Video/feature.mkv',
+        '${t.name}/Audio/Commentary/Director.Commentary.flac',
+        '${t.name}/Subtitles/English/en.srt',
+        '${t.name}/Subtitles/French/fr.srt',
+        '${t.name}/Extras/Behind.The.Scenes/Making.Of.The.Movie.1080p.mkv',
+        '${t.name}/Extras/Interviews/Cast.And.Crew.Interview.1080p.mkv',
+        longExtra,
+        '${t.name}/README.txt',
+        '${t.name}/checksums.sha256',
+      ];
+    }
+    if (t.category == 'Books') {
+      return [
+        '${t.name}/Content/main.epub',
+        '${t.name}/Content/notes/study-guide.pdf',
+        '${t.name}/Cover.jpg',
+        '${t.name}/metadata.opf',
+      ];
+    }
+    // Software/source distributions: deeper source trees with long paths.
+    return [
+      '${t.name}/README.md',
+      '${t.name}/LICENSE',
+      '${t.name}/CHANGELOG.md',
+      '${t.name}/src/core/engine.c',
+      '${t.name}/src/core/include/internal/platform_abstraction_layer.h',
+      '${t.name}/src/ui/main_window_layout_controller.dart',
+      '${t.name}/tests/integration/end-to-end-network-sync-test-suite.sh',
+      '${t.name}/docs/guide/getting-started/installation-and-configuration.md',
+    ];
+  }
+
   List<Map<String, dynamic>> _filesFor(String hash) {
     final t = _find(hash);
     if (t == null) return [];
+    _ensurePieces(t);
     final overrides = _fileOverrides[hash] ?? const <String, dynamic>{};
-    final names = <String>[];
-    if (t.name.toLowerCase().contains('.iso') || t.name.toLowerCase().contains('.img') || t.name.toLowerCase().contains('.dmg') || t.name.toLowerCase().contains('.zim') || t.name.toLowerCase().contains('.tar')) {
-      names.add(t.name);
-    } else {
-      names.addAll(['${t.name}/video.mkv', '${t.name}/audio.flac', '${t.name}/subtitles/en.srt', '${t.name}/release.nfo', '${t.name}/sample.mkv']);
-    }
+    final names = _fileLayout(t);
     final renames = _fileRenames[hash] ?? const <String, String>{};
     if (renames.isNotEmpty) {
       for (var i = 0; i < names.length; i++) {
@@ -1199,19 +1606,29 @@ class FakeQbtServer {
         names[i] = current;
       }
     }
+    final weights = <double>[
+      for (var i = 0; i < names.length; i++) i == 0 ? 40 : 1 + ((t.seedIndex + i * 7) % 12).toDouble(),
+    ];
+    final totalWeight = weights.fold<double>(0, (a, b) => a + b);
     final files = <Map<String, dynamic>>[];
-    final each = t.size ~/ names.length;
+    var cumulativeBytes = 0;
     for (var i = 0; i < names.length; i++) {
-      final share = i == 0 ? (t.size - each * (names.length - 1)).clamp(0, t.size) : each;
-      final fileProgress = i == 0 ? t.progress : (t.progress >= 1 ? 1.0 : (t.progress * 1.15).clamp(0.0, 1.0));
+      final share = i == names.length - 1 ? math.max(1, t.size - cumulativeBytes) : math.max(1, (t.size * weights[i] / totalWeight).round());
+      final startPiece = (cumulativeBytes / math.max(1, t.size) * t.pieceCount).floor();
+      cumulativeBytes += share;
+      final endPiece = math.max(startPiece, (cumulativeBytes / math.max(1, t.size) * t.pieceCount).floor() - 1);
+      final isDone = t.progress >= 1;
+      final fileProgress = isDone || t.progress <= 0
+          ? t.progress.clamp(0.0, 1.0)
+          : (t.progress + (((t.seedIndex + i * 5) % 7) - 3) * 0.03).clamp(0.0, 0.985);
       files.add({
         'index': i,
         'name': names[i],
         'size': share,
         'progress': fileProgress,
         'priority': overrides['$i'] ?? 1,
-        'is_seed': t.progress >= 1,
-        'piece_range': [i * 10, i * 10 + 9],
+        'is_seed': isDone,
+        'piece_range': [startPiece, endPiece],
         'availability': 3.8,
       });
     }
@@ -1224,10 +1641,31 @@ class FakeQbtServer {
     final removed = _removedTrackers[hash] ?? const <String>{};
     final List<Map<String, dynamic>> list = [];
     if (t.tracker.isNotEmpty && !removed.contains(t.tracker)) {
-      list.add({'url': t.tracker, 'status': t.state == 'error' ? 4 : 2, 'tier': 0, 'num_peers': t.numLeechers, 'num_seeds': t.numSeeds, 'num_leeches': t.numIncomplete, 'num_downloaded': t.numComplete, 'msg': t.state == 'error' ? 'Connection timed out' : ''});
+      list.add({
+        'url': t.tracker,
+        'status': t.state == 'error' ? 4 : 2,
+        'tier': 0,
+        'num_peers': t.numLeechers,
+        'num_seeds': t.numSeeds,
+        'num_leeches': t.numIncomplete,
+        'num_downloaded': t.numComplete,
+        'msg': t.state == 'error' ? 'Connection timed out' : '',
+      });
     }
+    var extraIndex = 0;
     for (final extra in t.extraTrackers.where((e) => !removed.contains(e))) {
-      list.add({'url': extra, 'status': 2, 'tier': 1, 'num_peers': 4, 'num_seeds': 9, 'num_leeches': 2, 'num_downloaded': 31, 'msg': ''});
+      final seed = _stableSeed('trk:$hash:$extra');
+      list.add({
+        'url': extra,
+        'status': 2,
+        'tier': 1 + extraIndex ~/ 2,
+        'num_peers': 2 + seed % 28,
+        'num_seeds': 4 + (seed ~/ 7) % 60,
+        'num_leeches': seed % 18,
+        'num_downloaded': 10 + (seed ~/ 13) % 140,
+        'msg': '',
+      });
+      extraIndex++;
     }
     list.add({'url': '** [DHT] **', 'status': 2, 'tier': -1, 'num_peers': 0, 'num_seeds': 0, 'num_leeches': 0, 'num_downloaded': 0, 'msg': ''});
     list.add({'url': '** [PeX] **', 'status': 2, 'tier': -1, 'num_peers': 0, 'num_seeds': 0, 'num_leeches': 0, 'num_downloaded': 0, 'msg': ''});
@@ -1237,13 +1675,26 @@ class FakeQbtServer {
 
   List<int> _pieceStates(_FakeTorrent? t) {
     if (t == null) return [];
-    final count = 256;
-    final done = (t.progress * count).floor();
-    return List.generate(count, (i) {
-      if (i < done) return 2;
-      if (i < done + 6) return 1;
-      return 0;
-    });
+    _ensurePieces(t);
+    final count = t.pieceCount;
+    final done = (t.progress.clamp(0.0, 1.0) * count).floor();
+    if (done >= count) return List<int>.filled(count, 2);
+    // Fixed scattered order per torrent: downloaded pieces grow in a stable,
+    // non-sequential pattern instead of filling the strip from the left.
+    final order = List<int>.generate(count, (i) => i)..shuffle(math.Random(_stableSeed('pieces:${t.hash}')));
+    final states = List<int>.filled(count, 0);
+    for (var i = 0; i < done; i++) {
+      states[order[i]] = 2;
+    }
+    final lower = t.state.toLowerCase();
+    final downloading = t.progress < 1 && (lower.contains('dl') || lower.contains('download') || lower.contains('forced'));
+    if (downloading && done < count) {
+      final extra = math.min(5, count - done);
+      for (var i = 0; i < extra; i++) {
+        states[order[done + i]] = 1;
+      }
+    }
+    return states;
   }
 
   List<String> _directories(String dir) {
@@ -1439,6 +1890,9 @@ class _FakeTorrent {
   double progress;
   double ratio;
   String tracker;
+  int seedIndex = 0;
+  int pieceCount = 0;
+  int pieceSize = 0;
   String savePath = '/downloads';
   int size = 0;
   int dlSpeed = 0;

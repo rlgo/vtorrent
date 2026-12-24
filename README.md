@@ -48,7 +48,7 @@ For distribution outside your Mac, sign and notarize with your Apple Developer I
 
 ## Demo mode (no qBittorrent needed)
 
-A deterministic fake qBittorrent server ships with the project. It simulates 18 live torrents, categories, tags, preferences, search results, RSS feeds/rules, logs, cookies and torrent-creator tasks.
+A deterministic fake qBittorrent server ships with the project. It simulates 1000 live torrents (open-source software/ISOs, Creative Commons/public-domain movies, music and books), ~30 diverse peers per torrent, per-torrent realistic piece counts/sizes with scattered piece maps, multiple public trackers from ngosang/trackerslist, complex nested folder/file trees, categories, tags, preferences, search results, RSS feeds/rules, logs, cookies and torrent-creator tasks, with incremental sync deltas.
 
 ```bash
 # Terminal 1 — fake qBittorrent Web API (http://127.0.0.1:8088, admin / adminadmin)
@@ -121,7 +121,7 @@ flutter analyze
 flutter test
 ```
 
-- **32 unit, client-contract and end-to-end widget tests** cover sync merging, version capabilities, formatting, secure profile logic, real-HTTP client calls against the demo server, legacy/newer API compatibility with inline mock servers, and end-to-end UI suites driving the real app against the fake qBittorrent server.
+- **33 unit, client-contract and end-to-end widget tests** cover sync merging, version capabilities, formatting, secure profile logic, real-HTTP client calls against the demo server, legacy/newer API compatibility with inline mock servers, and end-to-end UI suites driving the real app against the fake qBittorrent server.
 - The widget tests exercise onboarding, profile/secret abstractions, live filtering/search, the details tabs, start/stop, adding and removing torrents, Search, RSS, Logs, Preferences saving, Statistics, Cookies, Torrent Creator and About.
 - **macOS Keychain integration test** (runs the real sandboxed app with the platform secure storage):
 

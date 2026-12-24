@@ -56,7 +56,7 @@ void main() {
       await client.fetchCapabilities();
       final first = applySyncDelta(const SyncSnapshot(), await client.syncMainData(0));
       expect(first.rid, greaterThan(0));
-      expect(first.torrents.length, 18);
+      expect(first.torrents.length, 1000);
       expect(first.categories.keys, contains('Linux'));
       expect(first.tags, contains('iso'));
       expect(first.serverState.dlInfoSpeed, greaterThan(0));
@@ -64,7 +64,12 @@ void main() {
 
       final second = applySyncDelta(first, await client.syncMainData(first.rid));
       expect(second.rid, greaterThan(first.rid));
-      expect(second.torrents.length, 18);
+      expect(second.torrents.length, 1000);
+      // The demo catalogue uses legal open-source / Creative Commons fixtures.
+      final names = first.torrents.values.map((t) => t.name).toList();
+      expect(names, contains('Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie'));
+      expect(names.any((n) => n.toLowerCase().contains('dune')), isFalse);
+      expect(names.any((n) => n.toLowerCase().contains('oppenheimer')), isFalse);
     });
 
     test('torrent actions update state, categories, tags and details', () async {
@@ -80,12 +85,40 @@ void main() {
       expect(files.first['name'], isNotEmpty);
       final trackers = await client.torrentTrackers(hash);
       expect(trackers.any((t) => (t['url'] as String).contains('** [DHT]')), isTrue);
+      final normalTrackers = trackers.where((t) => !(t['url'] as String).startsWith('**')).toList();
+      expect(normalTrackers.length, greaterThanOrEqualTo(5));
+      expect(normalTrackers.map((t) => t['tier']).toSet().length, greaterThan(1));
       final peers = await client.torrentPeers(hash);
-      expect((peers['peers'] as Map).length, 3);
+      final peerList = (peers['peers'] as Map).values.cast<Map>().toList();
+      expect(peerList.length, 30);
+      expect(peerList.map((p) => p['country']).toSet().length, greaterThan(1));
+      expect(peerList.map((p) => p['client']).toSet().length, greaterThan(1));
       final states = await client.pieceStates(hash);
-      expect(states.length, 256);
       final props = await client.torrentProperties(hash);
-      expect(props['pieces_num'], 256);
+      final pieceCount = props['pieces_num'] as int;
+      final pieceSize = props['pieces_size'] as int;
+      expect(states.length, pieceCount);
+      expect(pieceCount, greaterThan(100));
+      const allowedPieceSizes = [16 * 1024, 32 * 1024, 64 * 1024, 128 * 1024, 256 * 1024, 512 * 1024, 1024 * 1024, 2 * 1024 * 1024, 4 * 1024 * 1024, 8 * 1024 * 1024, 16 * 1024 * 1024, 32 * 1024 * 1024];
+      expect(allowedPieceSizes, contains(pieceSize));
+      // Downloaded pieces are scattered and match pieces_have deterministically.
+      final doneIndexes = [for (var i = 0; i < states.length; i++) if (states[i] == 2) i];
+      expect(doneIndexes.length, props['pieces_have']);
+      if (doneIndexes.isNotEmpty && doneIndexes.length < pieceCount) {
+        expect(doneIndexes.any((i) => i >= doneIndexes.length), isTrue);
+      }
+      expect(states.any((state) => state == 1), isTrue);
+      expect(await client.pieceStates(hash), states);
+      // Different torrents have different realistic piece counts and sizes.
+      final pieceSizes = <int>{};
+      final pieceCounts = <int>{};
+      for (final t in snap.torrents.values.take(12)) {
+        final p = await client.torrentProperties(t.hash);
+        pieceSizes.add(p['pieces_size'] as int);
+        pieceCounts.add(p['pieces_num'] as int);
+      }
+      expect(pieceSizes.length, greaterThan(1));
+      expect(pieceCounts.length, greaterThan(1));
 
       // Stop, then start (qBittorrent 5.x uses /stop and /start).
       await client.stopTorrents([hash]);

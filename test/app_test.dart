@@ -124,7 +124,7 @@ void main() {
 
     // The live transfer list is populated from the fake server.
     expect(find.text('ubuntu-24.04.3-desktop-amd64.iso'), findsOneWidget);
-    expect(find.text('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX'), findsOneWidget);
+    expect(find.text('Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie'), findsOneWidget);
     expect(find.text('Transfers'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -439,6 +439,9 @@ void main() {
     expect(columnMenu, findsNothing);
     expect(find.byKey(const ValueKey('transfers-header-size')), findsOneWidget);
     expect(settingsContainer.read(settingsProvider).hiddenColumns, isNot(contains('size')));
+    // Right-clicking a header opens the column menu without changing sort.
+    expect(settingsContainer.read(settingsProvider).sortField, 'added_on');
+    expect(settingsContainer.read(settingsProvider).sortAscending, isFalse);
 
     await tester.tap(find.text('Home server'));
     await tester.pump(const Duration(milliseconds: 250));
@@ -481,7 +484,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('filter-category-Linux')));
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('debian-13.1.0-amd64-netinst.iso'), findsOneWidget);
-    expect(find.text('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX'), findsNothing);
+    expect(find.text('Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie'), findsNothing);
     expect(find.byKey(const ValueKey('toolbar-clear-filters')), findsOneWidget);
     expect(tester.getTopLeft(find.text('All')).dy, closeTo(allRowTop, 0.01));
 
@@ -504,7 +507,7 @@ void main() {
     expect(find.byKey(const ValueKey('filter-sidebar-collapsed')), findsNothing);
     expect(tester.getSize(find.byKey(const ValueKey('transfers-table'))).width, greaterThan(tableWidthExpanded + 100));
     expect(find.text('debian-13.1.0-amd64-netinst.iso'), findsOneWidget);
-    expect(find.text('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX'), findsNothing);
+    expect(find.text('Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('toolbar-filters-toggle')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const ValueKey('filter-sidebar')), findsOneWidget);
@@ -537,7 +540,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('toolbar-clear-filters')));
     await tester.pump(const Duration(milliseconds: 150));
-    expect(find.text('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX'), findsOneWidget);
+    expect(find.text('Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie'), findsOneWidget);
     expect(find.byKey(const ValueKey('toolbar-clear-filters')), findsNothing);
     expect(tester.getTopLeft(find.text('All')).dy, closeTo(allRowTop, 0.01));
 
@@ -549,8 +552,8 @@ void main() {
     expect(find.text('Trackers'), findsOneWidget);
 
     // Pieces include the downloaded piece count; clicking an info hash copies it.
-    expect(find.textContaining('(have '), findsOneWidget);
-    expect(find.textContaining('256 × '), findsOneWidget);
+    final piecesFinder = find.textContaining(RegExp(r'\d+ × .* \(have \d+\)'));
+    expect(piecesFinder, findsOneWidget);
     final ubuntuTorrent = container.read(sessionProvider).sync.torrents.values.firstWhere((t) => t.name == 'ubuntu-24.04.3-desktop-amd64.iso');
     await tester.tap(find.byKey(const ValueKey('infohash-v1')));
     await tester.pump(const Duration(milliseconds: 150));
@@ -561,7 +564,7 @@ void main() {
     expect(copiedText, ubuntuTorrent.infohashV2);
     expect(find.text('Info hash v2 copied'), findsOneWidget);
     // General values and the Piece map heading use normal (unbold) weight.
-    final piecesValueText = tester.widget<Text>(find.textContaining('256 × '));
+    final piecesValueText = tester.widget<Text>(piecesFinder);
     expect(piecesValueText.style?.fontWeight, FontWeight.w400);
     final hashValueText = tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey('infohash-v1')), matching: find.byType(Text)));
     expect(hashValueText.style?.fontWeight, FontWeight.w400);
@@ -1262,9 +1265,8 @@ void main() {
     const ubuntu = 'ubuntu-24.04.3-desktop-amd64.iso';
     const debian = 'debian-13.1.0-amd64-netinst.iso';
     const fedora = 'Fedora-Workstation-Live-42-1.4.x86_64.iso';
-    const dune = 'Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX';
-    const oppenheimer = 'Oppenheimer.2023.1080p.BluRay.x264-SPARKS';
-    const lastRow = 'Live.At.Pompeii.1972.Remaster.24bit.FLAC';
+    const dune = 'Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie';
+    const oppenheimer = 'Tears.of.Steel.2012.1080p.Blender.Open.Movie';
 
     final container = ProviderScope.containerOf(tester.element(find.byType(VTorrentApp)), listen: false);
     Set<String> selectedNames() {
@@ -1344,8 +1346,9 @@ void main() {
     // End jumps to the last visible row and selects it.
     await tester.sendKeyEvent(LogicalKeyboardKey.end);
     await _pumpFor(tester, const Duration(milliseconds: 200));
-    expect(selectedNames(), {lastRow});
-    expect(focusedName(), lastRow);
+    final lastVisible = focusedName();
+    expect(lastVisible, isNotNull);
+    expect(selectedNames(), {lastVisible});
 
     // Cmd+A selects every visible torrent.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft, physicalKey: PhysicalKeyboardKey.metaLeft);
@@ -1354,7 +1357,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA, physicalKey: PhysicalKeyboardKey.keyA);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft, physicalKey: PhysicalKeyboardKey.metaLeft);
     await _pumpFor(tester, const Duration(milliseconds: 150));
-    expect(selectedNames().length, 18);
+    expect(selectedNames().length, 1000);
 
     // Drag the Size header onto the left half of Name to reorder the columns.
     final nameHeader = find.byKey(const ValueKey('transfers-header-name'));
@@ -1399,7 +1402,7 @@ void main() {
     await _pumpUntil(tester, find.text('ubuntu-24.04.3-desktop-amd64.iso'));
     await _pumpFor(tester, const Duration(milliseconds: 400));
 
-    const dune = 'Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX';
+    const dune = 'Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie';
     final duneRow = find.descendant(of: find.byKey(const ValueKey('transfers-table')), matching: find.text(dune));
     await tester.tap(duneRow);
     await tester.pump(const Duration(milliseconds: 60));
@@ -1420,16 +1423,16 @@ void main() {
 
     // Folder and child files are rendered as a tree.
     final folderPath = dune;
-    expect(find.text('video.mkv'), findsOneWidget);
-    expect(find.text('audio.flac'), findsOneWidget);
+    expect(find.text('Audio'), findsOneWidget);
+    expect(find.text('Director.Commentary.flac'), findsOneWidget);
     final expandFolder = find.byKey(ValueKey('file-expand-$folderPath'));
     expect(expandFolder, findsOneWidget);
     await tester.tap(expandFolder);
     await tester.pump(const Duration(milliseconds: 150));
-    expect(find.text('video.mkv'), findsNothing);
+    expect(find.text('Director.Commentary.flac'), findsNothing);
     await tester.tap(expandFolder);
     await tester.pump(const Duration(milliseconds: 150));
-    expect(find.text('video.mkv'), findsOneWidget);
+    expect(find.text('Director.Commentary.flac'), findsOneWidget);
 
     // Folder checkbox skips / includes all descendants; a mixed selection shows
     // the indeterminate checkbox on the folder.
@@ -1442,14 +1445,14 @@ void main() {
     await tester.tap(find.byKey(ValueKey('file-check-$folderPath')));
     await _pumpFor(tester, const Duration(milliseconds: 800));
     expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.check_box_rounded)), findsOneWidget);
-    final videoCheck = find.byKey(ValueKey('file-check-$folderPath/video.mkv'));
+    final videoCheck = find.byKey(ValueKey('file-check-$folderPath/Audio/Commentary/Director.Commentary.flac'));
     expect(videoCheck, findsOneWidget);
     await tester.tap(videoCheck);
     await _pumpFor(tester, const Duration(milliseconds: 800));
     expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.indeterminate_check_box_rounded)), findsOneWidget);
 
     // File context menu: priority check-items, download, rename.
-    await _rightClick(tester, find.text('video.mkv'));
+    await _rightClick(tester, find.text('Director.Commentary.flac'));
     final fileMenu = find.byKey(const ValueKey('app-context-menu'));
     expect(fileMenu, findsOneWidget);
     for (final label in ['Skip', 'Normal', 'High', 'Maximum', 'Download completed file…', 'Rename file…']) {
@@ -1457,7 +1460,7 @@ void main() {
     }
     await tester.tap(find.descendant(of: fileMenu, matching: find.text('High')));
     await _pumpFor(tester, const Duration(milliseconds: 800));
-    expect(find.text('High'), findsOneWidget);
+    expect(find.text('High'), findsWidgets);
 
     // Folder context menu offers Rename folder… and priority items.
     await _rightClick(tester, find.text(dune).last);
@@ -1469,10 +1472,10 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 200));
 
     // File search filters the tree while keeping ancestor folders; count updates.
-    await tester.enterText(find.byKey(const ValueKey('file-search')), 'video');
+    await tester.enterText(find.byKey(const ValueKey('file-search')), 'feature');
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('video.mkv'), findsOneWidget);
-    expect(find.text('audio.flac'), findsNothing);
+    expect(find.text('feature.mkv'), findsOneWidget);
+    expect(find.text('Director.Commentary.flac'), findsNothing);
     expect(find.descendant(of: filesTable, matching: find.text(dune)), findsOneWidget);
     expect(find.text('1 file'), findsOneWidget);
     // The clear button is a compact 22×22 control inset inside the 30px
@@ -1489,15 +1492,63 @@ void main() {
     expect(clearRect.left, greaterThan(searchRect.left));
     await tester.tap(clearSearch);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('audio.flac'), findsOneWidget);
+    expect(find.text('Director.Commentary.flac'), findsOneWidget);
 
     // Rename file dialog can be opened from the context menu.
-    await _rightClick(tester, find.text('video.mkv'));
+    await _rightClick(tester, find.text('Director.Commentary.flac'));
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('app-context-menu')), matching: find.text('Rename file…')));
     await _pumpFor(tester, const Duration(milliseconds: 300));
     expect(find.text('Rename file'), findsOneWidget);
     await tester.tap(find.text('Cancel').last);
     await _pumpFor(tester, const Duration(milliseconds: 250));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+  });
+
+  testWidgets('transfer context menu renders above the open details drawer', (tester) async {
+    _setDesktopSurface(tester);
+    final clipboardMessenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    String? copiedText;
+    clipboardMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copiedText = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => clipboardMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final profile = Profile(id: 'home', name: 'Home server', baseUrl: 'http://127.0.0.1:$port', username: 'admin');
+    final secrets = MemorySecretStore();
+    await secrets.write(profile.id, const SecretBundle(password: 'adminadmin'));
+    final boot = await _bootstrap([profile], AppSettings(lastProfileId: profile.id), secrets);
+    await tester.pumpWidget(ProviderScope(overrides: [bootstrapProvider.overrideWithValue(boot)], child: const VTorrentApp()));
+    await _pumpUntil(tester, find.text('ubuntu-24.04.3-desktop-amd64.iso'));
+    await _pumpFor(tester, const Duration(milliseconds: 400));
+
+    // Open the details drawer on a torrent.
+    await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
+    await _pumpFor(tester, const Duration(milliseconds: 800));
+    final details = find.byKey(const ValueKey('details-overlay'));
+    expect(details, findsOneWidget);
+    final detailsRect = tester.getRect(details);
+
+    // Right-click a row just left of the drawer so the menu extends under it.
+    final rowRect = tester.getRect(find.byKey(const ValueKey('transfers-row-0')));
+    await _rightClickAt(tester, Offset(detailsRect.left - 8, rowRect.center.dy));
+    final menu = find.byKey(const ValueKey('app-context-menu'));
+    expect(menu, findsOneWidget);
+    final menuRect = tester.getRect(menu);
+    expect(menuRect.right, greaterThan(detailsRect.left + 40), reason: 'menu overlaps the details drawer');
+
+    // The overlapping menu item must be clickable above the drawer.
+    await tester.tap(find.descendant(of: menu, matching: find.text('Copy name')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(menu, findsNothing);
+    final container = ProviderScope.containerOf(tester.element(find.byType(VTorrentApp)), listen: false);
+    final selectedName = container.read(sessionProvider).selectedTorrents.first.name;
+    expect(copiedText, selectedName);
+    expect(details, findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await _pumpFor(tester, const Duration(milliseconds: 300));
