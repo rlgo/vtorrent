@@ -172,6 +172,66 @@ class AppSettings {
   }
 }
 
+/// Persisted native window geometry and maximized state.
+class WindowState {
+  const WindowState({
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+    required this.maximized,
+  });
+
+  final double x;
+  final double y;
+  final double width;
+  final double height;
+  final bool maximized;
+
+  WindowState copyWith({
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    bool? maximized,
+  }) => WindowState(
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    maximized: maximized ?? this.maximized,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'maximized': maximized,
+  };
+
+  static WindowState? fromJson(Map<String, dynamic> json) {
+    final x = json['x'];
+    final y = json['y'];
+    final width = json['width'];
+    final height = json['height'];
+    if (x is! num || y is! num || width is! num || height is! num) return null;
+    final xd = x.toDouble();
+    final yd = y.toDouble();
+    final wd = width.toDouble();
+    final hd = height.toDouble();
+    if (!xd.isFinite || !yd.isFinite || !wd.isFinite || !hd.isFinite) return null;
+    if (wd <= 0 || hd <= 0) return null;
+    return WindowState(
+      x: xd,
+      y: yd,
+      width: wd,
+      height: hd,
+      maximized: json['maximized'] == true,
+    );
+  }
+}
+
 class LocalStore {
   LocalStore(this.directory);
 
@@ -179,6 +239,7 @@ class LocalStore {
 
   File get _profilesFile => File('${directory.path}/profiles.json');
   File get _settingsFile => File('${directory.path}/settings.json');
+  File get _windowStateFile => File('${directory.path}/window_state.json');
 
   Future<void> _ensureDir() async {
     if (!await directory.exists()) {
@@ -220,6 +281,22 @@ class LocalStore {
   Future<void> saveSettings(AppSettings settings) async {
     await _ensureDir();
     await _atomicWrite(_settingsFile, jsonEncode({'version': 1, ...settings.toJson()}));
+  }
+
+  Future<WindowState?> loadWindowState() async {
+    try {
+      if (!await _windowStateFile.exists()) return null;
+      final decoded = jsonDecode(await _windowStateFile.readAsString());
+      if (decoded is! Map) return null;
+      return WindowState.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveWindowState(WindowState state) async {
+    await _ensureDir();
+    await _atomicWrite(_windowStateFile, jsonEncode({'version': 1, ...state.toJson()}));
   }
 
   static int _tmpCounter = 0;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   final store = LocalStore(Directory('${support.path}/vtorrent3'));
   var profiles = await store.loadProfiles();
   var settings = await store.loadSettings();
+  final windowState = _sanitizeWindowState(await store.loadWindowState());
   SecretStore secrets = KeychainSecretStore();
 
   // Opt-in developer/demo mode. Only compiled in when explicitly requested:
@@ -41,19 +43,31 @@ Future<void> main() async {
   }
 
   await wm.windowManager.ensureInitialized();
+  final initialSize = windowState == null
+      ? const Size(1440, 900)
+      : Size(windowState.width, windowState.height);
   await wm.windowManager.waitUntilReadyToShow(
-    const wm.WindowOptions(
-      size: Size(1440, 900),
-      minimumSize: Size(1120, 700),
-      center: true,
+    wm.WindowOptions(
+      size: initialSize,
+      minimumSize: const Size(1120, 700),
+      center: windowState == null,
       title: 'vTorrent',
       backgroundColor: Colors.transparent,
     ),
-    () async {
-      await wm.windowManager.show();
-      await wm.windowManager.focus();
-    },
   );
+  await wm.windowManager.show();
+  if (windowState != null) {
+    await wm.windowManager.setBounds(
+      Rect.fromLTWH(windowState.x, windowState.y, windowState.width, windowState.height),
+    );
+  }
+  await wm.windowManager.focus();
+  final normalBounds = windowState != null
+      ? Rect.fromLTWH(windowState.x, windowState.y, windowState.width, windowState.height)
+      : await wm.windowManager.getBounds();
+  final maximized = windowState == null || windowState.maximized;
+  if (maximized) await wm.windowManager.maximize();
+  _WindowStateKeeper(store, normalBounds: normalBounds, maximized: maximized).attach();
 
   runApp(
     ProviderScope(
@@ -65,4 +79,92 @@ Future<void> main() async {
       child: const VTorrentApp(),
     ),
   );
+}
+
+
+WindowState? _sanitizeWindowState(WindowState? state) {
+  if (state == null) return null;
+  final width = state.width < 1120 ? 1120.0 : state.width;
+  final height = state.height < 700 ? 700.0 : state.height;
+  if (width == state.width && height == state.height) return state;
+  return state.copyWith(width: width, height: height);
+}
+
+/// Persists normal window bounds and the maximized flag as the user resizes,
+/// moves, maximizes or restores the window.
+class _WindowStateKeeper with wm.WindowListener {
+  _WindowStateKeeper(
+    this._store, {
+    required Rect normalBounds,
+    required bool maximized,
+  }) : _normalBounds = normalBounds,
+       _maximized = maximized;
+
+  final LocalStore _store;
+  Rect _normalBounds;
+  bool _maximized;
+  Timer? _debounce;
+  Future<void> _saveChain = Future<void>.value();
+
+  void attach() {
+    wm.windowManager.addListener(this);
+  }
+
+  void _scheduleCapture() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () => unawaited(_capture()));
+  }
+
+  Future<void> _capture() async {
+    try {
+      final maximized = await wm.windowManager.isMaximized();
+      _maximized = maximized;
+      if (!maximized) {
+        final bounds = await wm.windowManager.getBounds();
+        if (bounds.width > 0 && bounds.height > 0) _normalBounds = bounds;
+      }
+      _write();
+    } catch (_) {}
+  }
+
+  void _write() {
+    final state = WindowState(
+      x: _normalBounds.left,
+      y: _normalBounds.top,
+      width: _normalBounds.width,
+      height: _normalBounds.height,
+      maximized: _maximized,
+    );
+    _saveChain = _saveChain.then((_) => _store.saveWindowState(state)).catchError((Object _) {});
+  }
+
+  @override
+  void onWindowResize() => _scheduleCapture();
+
+  @override
+  void onWindowResized() => _scheduleCapture();
+
+  @override
+  void onWindowMove() => _scheduleCapture();
+
+  @override
+  void onWindowMoved() => _scheduleCapture();
+
+  @override
+  void onWindowMaximize() {
+    _maximized = true;
+    _write();
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    _maximized = false;
+    _scheduleCapture();
+  }
+
+  @override
+  void onWindowClose() {
+    _debounce?.cancel();
+    unawaited(_capture());
+  }
 }

@@ -17,7 +17,7 @@ A native **Flutter desktop client for qBittorrent** that remote-controls one or 
 - **Options** — a single settings home with server preferences (Behavior, Downloads, Connection, Speed, BitTorrent, RSS, WebUI, Advanced) plus a separate **vTorrent** tab for local app settings (theme, row density, double-click action, confirmations, refresh interval). Server edits send only changed fields; local edits save as a draft and preserve structural settings such as column widths and drawer size. Write-only secrets (WebUI, proxy, SMTP, DynDNS passwords) are never read back or displayed.
 - **More tools** — Statistics with a live speed chart, Torrent Creator (server-side path, formats, piece size, tasks, save resulting `.torrent`), Execution log (General + Blocked IPs using the shared sortable, resizable, reorderable data table with row selection, keyboard navigation and context menus; live filtering, copy), download cookies manager, API-key rotate/delete, About, guarded qBittorrent shutdown.
 - **Secure profiles** — multiple saved connections, Keychain-backed passwords/API keys, optional per-profile self-signed TLS exception or SHA-256 certificate pin, API-key authentication.
-- **Desktop-focused** — dark/light/system themes, native-feeling keyboard shortcuts (⌘1–⌘5, ⌘,), local vTorrent settings live inside Options (⌘, jumps straight to that tab).
+- **Desktop-focused** — dark/light/system themes, native-feeling keyboard shortcuts (⌘1–⌘5, ⌘,; Enter toggles torrent details, Esc closes them, `/` focuses the torrent search), local vTorrent settings live inside Options (⌘, jumps straight to that tab).
 
 ## Requirements
 

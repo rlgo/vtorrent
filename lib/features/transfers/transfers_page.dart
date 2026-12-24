@@ -63,8 +63,15 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     super.dispose();
   }
 
-  /// Esc closes the details overlay, but never steals Esc from an open dialog
-  /// or from another page that is currently visible.
+  bool _isEditingText() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    if (context.widget is EditableText) return true;
+    return context.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  /// Esc closes the details overlay, but never steals Esc from an open dialog,
+  /// a focused text field, or from another page that is currently visible.
   bool _handleGlobalKey(KeyEvent event) {
     if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) return false;
     if (AppContextMenuRegistry.isOpen) {
@@ -72,6 +79,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       return true;
     }
     if (!mounted || !_detailsOpen) return false;
+    if (_isEditingText()) return false;
     if (ModalRoute.of(context)?.isCurrent != true) return false;
     if (!(TickerMode.valuesOf(context).enabled)) return false;
     setState(() => _detailsOpen = false);
@@ -320,6 +328,21 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     _lastTapTime = null;
     _lastTapHadDetailsForHash = false;
     ref.read(sessionProvider.notifier).selectAll(visible.map((t) => t.hash).toList(growable: false));
+  }
+
+  void _onActivate() {
+    final session = ref.read(sessionProvider);
+    final hash = session.focusedHash;
+    if (hash == null || !session.sync.torrents.containsKey(hash)) return;
+    _lastTapHash = null;
+    _lastTapTime = null;
+    _lastTapHadDetailsForHash = false;
+    if (_detailsOpen) {
+      setState(() => _detailsOpen = false);
+      return;
+    }
+    ref.read(sessionProvider.notifier).selectOnly(hash);
+    setState(() => _detailsOpen = true);
   }
 
   void _onRowDoubleTap(String hash, {bool closeDetails = false}) {
@@ -872,6 +895,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
       rowHeight: settings.compactRows ? 36 : 42,
       onRowTap: (hash, {required toggle, required range}) => _onRowTap(hash, toggle: toggle, range: range, visible: visible),
       onNavigate: (delta, {required extend}) => _onNavigate(delta, extend: extend, visible: visible),
+      onActivate: _onActivate,
       onSelectAll: () => _onSelectAllVisible(visible),
       rowContextMenuBuilder: _rowContextMenu,
       headerContextMenuBuilder: _columnHeaderMenu,

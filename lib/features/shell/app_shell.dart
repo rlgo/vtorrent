@@ -11,6 +11,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/data_table.dart';
 import '../../widgets/logo.dart';
 import '../about/about_dialog.dart' as about;
 import '../cookies/cookies_dialog.dart';
@@ -37,11 +38,42 @@ class _AppShellState extends ConsumerState<AppShell> {
   AppSection _section = AppSection.transfers;
   final Set<AppSection> _visited = {AppSection.transfers};
   final FocusNode _focusNode = FocusNode(debugLabel: 'shell');
+  final FocusNode _searchFocusNode = FocusNode(debugLabel: 'transfers-search');
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
+  }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
+    _searchFocusNode.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  bool _isEditingText() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    if (context.widget is EditableText) return true;
+    return context.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  /// `/` focuses the torrent search field unless the user is already typing.
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.slash) return false;
+    if (!mounted || _section != AppSection.transfers) return false;
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    if (AppContextMenuRegistry.isOpen) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isMetaPressed || keyboard.isControlPressed || keyboard.isAltPressed || keyboard.isShiftPressed) {
+      return false;
+    }
+    if (_isEditingText()) return false;
+    _searchFocusNode.requestFocus();
+    return true;
   }
 
   void _go(AppSection section) {
@@ -602,7 +634,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           if (_section == AppSection.transfers) ...[
             const SizedBox(width: 8),
-            const TransfersHeaderSearch(),
+            TransfersHeaderSearch(focusNode: _searchFocusNode),
           ],
         ],
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
@@ -109,7 +110,9 @@ class TransfersHeaderButtons extends ConsumerWidget {
 
 /// Transfer search field positioned at the far right of the main top bar.
 class TransfersHeaderSearch extends ConsumerStatefulWidget {
-  const TransfersHeaderSearch({super.key});
+  const TransfersHeaderSearch({super.key, this.focusNode});
+
+  final FocusNode? focusNode;
 
   @override
   ConsumerState<TransfersHeaderSearch> createState() => _TransfersHeaderSearchState();
@@ -117,15 +120,20 @@ class TransfersHeaderSearch extends ConsumerStatefulWidget {
 
 class _TransfersHeaderSearchState extends ConsumerState<TransfersHeaderSearch> {
   late final TextEditingController _search;
+  late final FocusNode _focus;
+  late final bool _ownsFocus;
 
   @override
   void initState() {
     super.initState();
     _search = TextEditingController(text: ref.read(transfersUiProvider).query);
+    _ownsFocus = widget.focusNode == null;
+    _focus = widget.focusNode ?? FocusNode(debugLabel: 'transfers-search');
   }
 
   @override
   void dispose() {
+    if (_ownsFocus) _focus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -135,33 +143,170 @@ class _TransfersHeaderSearchState extends ConsumerState<TransfersHeaderSearch> {
     _search.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: value.length));
   }
 
+  void _clearSearch() {
+    _search.clear();
+    ref.read(transfersUiProvider.notifier).setQuery('');
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.listen<String>(transfersUiProvider.select((s) => s.query), (_, next) => _syncSearch(next));
+    final palette = context.palette;
+    ref.listen<String>(transfersUiProvider.select((s) => s.query), (_, next) {
+      if (_search.text == next) return;
+      setState(() => _syncSearch(next));
+    });
     return SizedBox(
       width: 200,
       height: 30,
-      child: TextField(
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+            _focus.unfocus();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: TextField(
         key: const ValueKey('top-bar-search'),
         controller: _search,
-        onChanged: (value) => ref.read(transfersUiProvider.notifier).setQuery(value),
+        focusNode: _focus,
+        onChanged: (value) {
+          ref.read(transfersUiProvider.notifier).setQuery(value);
+          setState(() {});
+        },
         style: const TextStyle(fontSize: 12.5),
         decoration: InputDecoration(
-          hintText: 'Search torrents…',
           prefixIcon: const Icon(Icons.search_rounded, size: 16),
           prefixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+          suffixIconConstraints: const BoxConstraints(maxWidth: 28, maxHeight: 26),
+          hint: _SearchHint(
+            key: const ValueKey('top-bar-search-hint'),
+            color: palette.muted.withValues(alpha: 0.8),
+            keycapColor: palette.muted,
+            borderColor: palette.border,
+            isDark: context.isDark,
+          ),
           suffixIcon: _search.text.isEmpty
               ? null
-              : AppIconButton(
-                  compact: true,
-                  icon: Icons.close_rounded,
-                  tooltip: 'Clear search',
-                  onPressed: () {
-                    _search.clear();
-                    ref.read(transfersUiProvider.notifier).setQuery('');
-                  },
+              : Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Tooltip(
+                    message: 'Clear search',
+                    waitDuration: const Duration(milliseconds: 500),
+                    child: SizedBox(
+                      key: const ValueKey('top-bar-search-clear'),
+                      width: 22,
+                      height: 22,
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _clearSearch,
+                          borderRadius: BorderRadius.circular(6),
+                          hoverColor: AppOverlays.hover(context),
+                          splashColor: AppOverlays.pressed(context),
+                          highlightColor: AppOverlays.pressed(context),
+                          focusColor: AppOverlays.focus(context),
+                          child: Icon(Icons.close_rounded, size: 14, color: palette.muted),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// GitHub-style search placeholder with an inline `/` keycap.
+class _SearchHint extends StatelessWidget {
+  const _SearchHint({
+    super.key,
+    required this.color,
+    required this.keycapColor,
+    required this.borderColor,
+    required this.isDark,
+  });
+
+  final Color color;
+  final Color keycapColor;
+  final Color borderColor;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        style: TextStyle(fontSize: 12.5, color: color),
+        children: [
+          const TextSpan(text: 'Type '),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: _SlashKeycap(
+              key: const ValueKey('top-bar-search-keycap'),
+              color: keycapColor,
+              borderColor: borderColor,
+              isDark: isDark,
+            ),
+          ),
+          const TextSpan(text: ' to search'),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.clip,
+    );
+  }
+}
+
+/// Compact keycap badge with a monospace slash glyph (no rotation).
+class _SlashKeycap extends StatelessWidget {
+  const _SlashKeycap({
+    super.key,
+    required this.color,
+    required this.borderColor,
+    required this.isDark,
+  });
+
+  final Color color;
+  final Color borderColor;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 16,
+      height: 16,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.16 : 0.10),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
+            offset: const Offset(0, 1),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Text(
+        '/',
+        style: TextStyle(
+          fontFamily: 'Menlo',
+          fontFamilyFallback: const ['Courier New', 'monospace'],
+          fontStyle: FontStyle.italic,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          height: 1,
+          color: color,
         ),
       ),
     );

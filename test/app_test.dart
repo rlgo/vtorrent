@@ -12,6 +12,7 @@ import 'package:vtorrent3/data/qbt_client.dart';
 import 'package:vtorrent3/models/profile.dart';
 import 'package:vtorrent3/state/app_providers.dart';
 import 'package:vtorrent3/widgets/common.dart';
+import 'package:vtorrent3/widgets/data_table.dart';
 import 'package:vtorrent3/widgets/logo.dart';
 
 import '../tool/fake_qbt_server.dart';
@@ -335,7 +336,7 @@ void main() {
       expect(tester.getCenter(find.byKey(ValueKey(key))).dy, closeTo(addCenterY, 0.01), reason: '$key vertical alignment');
     }
     expect(tester.getTopLeft(find.byKey(const ValueKey('toolbar-filters-toggle'))).dx, lessThan(tester.getTopLeft(find.byKey(const ValueKey('toolbar-add'))).dx));
-    final toolbarSearch = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Search torrents…');
+    final toolbarSearch = find.byKey(const ValueKey('top-bar-search'));
     final searchSize = tester.getSize(toolbarSearch);
     expect(searchSize.width, closeTo(200, 0.01));
     expect(searchSize.height, closeTo(30, 0.01));
@@ -531,13 +532,49 @@ void main() {
     expect(container.read(settingsProvider).filterSidebarFraction, closeTo(0.14, 0.001));
     expect(tester.getSize(find.byKey(const ValueKey('filter-sidebar'))).width, closeTo(expandedSidebarWidth, 0.5));
 
-    final searchField = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Search torrents…');
+    final searchField = find.byKey(const ValueKey('top-bar-search'));
+    final searchKeycap = find.byKey(const ValueKey('top-bar-search-keycap'));
+    expect(searchKeycap, findsOneWidget);
+    expect(find.byKey(const ValueKey('top-bar-search-clear')), findsNothing);
+    expect(find.byKey(const ValueKey('top-bar-search-hint')), findsOneWidget);
+    expect(tester.getSize(searchKeycap).width, closeTo(16, 0.01));
+    expect(tester.getSize(searchKeycap).height, closeTo(16, 0.01));
+    final keycapFieldRect = tester.getRect(searchField);
+    final keycapRect = tester.getRect(searchKeycap);
+    expect(keycapRect.top, greaterThan(keycapFieldRect.top + 2));
+    expect(keycapRect.bottom, lessThan(keycapFieldRect.bottom - 2));
+    expect(keycapRect.right, lessThan(keycapFieldRect.right - 3));
+    expect(keycapRect.left, greaterThan(keycapFieldRect.left));
+    expect(find.descendant(of: searchKeycap, matching: find.text('/')), findsOneWidget);
+    final slashText = tester.widget<Text>(find.descendant(of: searchKeycap, matching: find.text('/')));
+    expect(slashText.style?.fontFamily, 'Menlo');
+    expect(slashText.style?.fontStyle, FontStyle.italic);
+    expect(find.textContaining('Type', findRichText: true), findsOneWidget);
+    expect(find.textContaining('to search', findRichText: true), findsOneWidget);
     await tester.enterText(searchField, 'ubuntu');
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('ubuntu-24.04.3-desktop-amd64.iso'), findsOneWidget);
     expect(find.text('debian-13.1.0-amd64-netinst.iso'), findsNothing);
     expect(tester.getTopLeft(find.text('All')).dy, closeTo(allRowTop, 0.01));
+    final searchClear = find.byKey(const ValueKey('top-bar-search-clear'));
+    expect(searchClear, findsOneWidget);
+    expect(tester.getSize(searchClear).width, closeTo(22, 0.01));
+    expect(tester.getSize(searchClear).height, closeTo(22, 0.01));
+    final searchRect = tester.getRect(searchField);
+    final searchClearRect = tester.getRect(searchClear);
+    expect(searchClearRect.top, greaterThan(searchRect.top + 2));
+    expect(searchClearRect.bottom, lessThan(searchRect.bottom - 2));
+    expect(searchClearRect.right, lessThan(searchRect.right - 2));
+    expect(searchClearRect.left, greaterThan(searchRect.left));
+    await tester.tap(searchClear);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(container.read(transfersUiProvider).query, isEmpty);
+    expect(find.byKey(const ValueKey('top-bar-search-clear')), findsNothing);
+    expect(find.byKey(const ValueKey('top-bar-search-keycap')), findsOneWidget);
+    expect(find.text('debian-13.1.0-amd64-netinst.iso'), findsOneWidget);
 
+    await tester.enterText(searchField, 'ubuntu');
+    await tester.pump(const Duration(milliseconds: 150));
     await tester.tap(find.byKey(const ValueKey('toolbar-clear-filters')));
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('Big.Buck.Bunny.2008.2160p.60fps.Blender.Open.Movie'), findsOneWidget);
@@ -1506,6 +1543,72 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 300));
   });
 
+  testWidgets('transfer keyboard shortcuts: Enter toggles details and / focuses search', (tester) async {
+    _setDesktopSurface(tester);
+    final profile = Profile(id: 'home', name: 'Home server', baseUrl: 'http://127.0.0.1:$port', username: 'admin');
+    final secrets = MemorySecretStore();
+    await secrets.write(profile.id, const SecretBundle(password: 'adminadmin'));
+    final boot = await _bootstrap([profile], AppSettings(lastProfileId: profile.id), secrets);
+    await tester.pumpWidget(ProviderScope(overrides: [bootstrapProvider.overrideWithValue(boot)], child: const VTorrentApp()));
+    await _pumpUntil(tester, find.text('ubuntu-24.04.3-desktop-amd64.iso'));
+    await _pumpFor(tester, const Duration(milliseconds: 400));
+
+    // Clicking a row focuses the table; Enter opens details for the focused
+    // torrent and Enter again closes the drawer.
+    await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('details-overlay')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byKey(const ValueKey('details-overlay')), findsNothing);
+
+    // `/` moves focus to the header search field unless already typing there.
+    final searchField = find.byKey(const ValueKey('top-bar-search'));
+    expect(tester.widget<TextField>(searchField).focusNode?.hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.widget<TextField>(searchField).focusNode?.hasFocus, isTrue);
+    await tester.enterText(searchField, 'ubuntu');
+    await tester.pump(const Duration(milliseconds: 150));
+    final container = ProviderScope.containerOf(tester.element(find.byType(VTorrentApp)), listen: false);
+    expect(container.read(transfersUiProvider).query, 'ubuntu');
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.widget<TextField>(searchField).focusNode?.hasFocus, isTrue);
+
+    // Esc defocuses the search field without clearing the query.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.widget<TextField>(searchField).focusNode?.hasFocus, isFalse);
+    expect(container.read(transfersUiProvider).query, 'ubuntu');
+    expect(find.text('ubuntu-24.04.3-desktop-amd64.iso'), findsOneWidget);
+
+    // Clear the query, open details, focus search, then press Esc: the first
+    // Esc only defocuses search and the second closes details.
+    await tester.tap(find.byKey(const ValueKey('top-bar-search-clear')));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.tap(find.text('ubuntu-24.04.3-desktop-amd64.iso'));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('details-overlay')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.widget<TextField>(searchField).focusNode?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.widget<TextField>(searchField).focusNode?.hasFocus, isFalse);
+    expect(find.byKey(const ValueKey('details-overlay')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byKey(const ValueKey('details-overlay')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpFor(tester, const Duration(milliseconds: 300));
+  });
+
   testWidgets('transfer context menu renders above the open details drawer', (tester) async {
     _setDesktopSurface(tester);
     final clipboardMessenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -1554,4 +1657,92 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 300));
   });
 
+
+  testWidgets('tables keep the vertical scrollbar pinned to the viewport when horizontally scrollable', (tester) async {
+    Widget buildTable({required int rowCount}) {
+      final rows = List<int>.generate(rowCount, (i) => i);
+      final columns = List<AppTableColumn<int>>.generate(
+        6,
+        (i) => AppTableColumn<int>(
+          id: 'c$i',
+          label: 'Column $i',
+          width: 150,
+          sortValue: (item) => item,
+          cell: (context, item) => Text('r${item}c$i'),
+        ),
+      );
+      return MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              key: const ValueKey('scroll-table-host'),
+              width: 420,
+              height: 260,
+              child: AppDataTable<int>(
+                tableId: 'scroll-test',
+                rows: rows,
+                columns: columns,
+                rowKey: (item) => '$item',
+                sortId: 'c0',
+                sortAscending: true,
+                onSort: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildTable(rowCount: 40));
+    await tester.pump();
+
+    final verticalBar = find.byWidgetPredicate(
+      (w) => w is RawScrollbar && w.scrollbarOrientation == ScrollbarOrientation.right,
+    );
+    expect(verticalBar, findsOneWidget);
+    final vertical = tester.widget<RawScrollbar>(verticalBar);
+    final controller = vertical.controller!;
+    expect(controller.position.maxScrollExtent, greaterThan(0));
+
+    // The vertical scrollbar wraps the viewport, not the horizontally scrolled
+    // content, so it stays pinned to the visible right edge.
+    final hostRect = tester.getRect(find.byKey(const ValueKey('scroll-table-host')));
+    final barRect = tester.getRect(verticalBar);
+    expect(barRect.width, closeTo(hostRect.width, 0.01));
+    expect(barRect.right, closeTo(hostRect.right, 0.01));
+    expect(
+      find.descendant(
+        of: find.byType(SingleChildScrollView),
+        matching: verticalBar,
+      ),
+      findsNothing,
+    );
+
+    final horizontal = tester
+        .widgetList<SingleChildScrollView>(find.byType(SingleChildScrollView))
+        .first;
+    final horizontalController = horizontal.controller!;
+    expect(horizontalController.position.maxScrollExtent, greaterThan(0));
+
+    // Horizontal scrolling keeps the vertical scrollbar anchored to the viewport.
+    horizontalController.jumpTo(200);
+    await tester.pump();
+    expect(horizontalController.offset, closeTo(200, 0.01));
+    expect(tester.getRect(verticalBar), barRect);
+
+    // Vertical scrolling drives the same built-in scrollbar controller and
+    // keeps it anchored to the viewport edge.
+    controller.jumpTo(120);
+    await tester.pump();
+    expect(controller.offset, closeTo(120, 0.01));
+    expect(tester.getRect(verticalBar), barRect);
+
+    // Short tables without overflow have no scrollable vertical extent.
+    await tester.pumpWidget(buildTable(rowCount: 3));
+    await tester.pump();
+    final shortVertical = tester.widget<RawScrollbar>(verticalBar);
+    expect(shortVertical.controller!.position.maxScrollExtent, 0);
+  });
 }

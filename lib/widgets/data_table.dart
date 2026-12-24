@@ -294,6 +294,7 @@ class AppDataTable<T> extends StatefulWidget {
     required this.onSort,
     this.onRowTap,
     this.onNavigate,
+    this.onActivate,
     this.onSelectAll,
     this.rowContextMenuBuilder,
     this.headerContextMenuBuilder,
@@ -321,6 +322,7 @@ class AppDataTable<T> extends StatefulWidget {
   final void Function(String key, {required bool toggle, required bool range})?
   onRowTap;
   final void Function(int delta, {required bool extend})? onNavigate;
+  final VoidCallback? onActivate;
   final VoidCallback? onSelectAll;
   final List<AppContextMenuEntry> Function(String key)? rowContextMenuBuilder;
   final List<AppContextMenuEntry> Function(String columnId)? headerContextMenuBuilder;
@@ -451,6 +453,14 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
         meta &&
         widget.onSelectAll != null) {
       widget.onSelectAll!();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+        widget.onActivate != null &&
+        widget.focusedKey != null) {
+      widget.onActivate!();
       return KeyEventResult.handled;
     }
     if (widget.onNavigate == null) return KeyEventResult.ignored;
@@ -843,10 +853,12 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
             final bodyWidth = math.max(totalWidth, constraints.maxWidth);
             final effectiveSort = effectiveTableSortId(columns, widget.sortId);
 
-            final table = Scrollbar(
+            final horizontalTable = Scrollbar(
               controller: _horizontal,
               thumbVisibility: false,
               scrollbarOrientation: ScrollbarOrientation.bottom,
+              notificationPredicate: (notification) =>
+                  notification.metrics.axis == Axis.horizontal,
               child: SingleChildScrollView(
                 controller: _horizontal,
                 scrollDirection: Axis.horizontal,
@@ -887,9 +899,6 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                           onSecondaryTapDown: widget.emptyContextMenuBuilder == null
                               ? null
                               : (details) => _openEmptyContextMenu(details.globalPosition),
-                          child: Scrollbar(
-                          controller: _vertical,
-                          thumbVisibility: false,
                           child: ListView.builder(
                             controller: _vertical,
                             itemExtent: widget.rowHeight,
@@ -923,7 +932,6 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                               );
                             },
                           ),
-                          ),
                         ),
                       ),
                     ],
@@ -931,7 +939,26 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                 ),
               ),
             );
-            return table;
+            // Keep the vertical scrollbar pinned to the visible viewport rather
+            // than the horizontally scrolled content width.
+            final scrollbarTheme = ScrollbarTheme.of(context);
+            const states = <WidgetState>{};
+            return RawScrollbar(
+              controller: _vertical,
+              thumbVisibility: false,
+              interactive: true,
+              thickness: scrollbarTheme.thickness?.resolve(states),
+              radius: scrollbarTheme.radius,
+              thumbColor: scrollbarTheme.thumbColor?.resolve(states),
+              crossAxisMargin: scrollbarTheme.crossAxisMargin ?? 2,
+              padding: EdgeInsets.only(
+                top: AppDataTable.headerHeight + (MediaQuery.paddingOf(context).top),
+              ),
+              scrollbarOrientation: ScrollbarOrientation.right,
+              notificationPredicate: (notification) =>
+                  notification.metrics.axis == Axis.vertical,
+              child: horizontalTable,
+            );
           },
         ),
       ),
