@@ -15,7 +15,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final support = await getApplicationSupportDirectory();
-  final store = LocalStore(Directory('${support.path}/vtorrent3'));
+  final store = LocalStore(Directory('${support.path}/vtorrent'));
   var profiles = await store.loadProfiles();
   var settings = await store.loadSettings();
   final windowState = _sanitizeWindowState(await store.loadWindowState());

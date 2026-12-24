@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vtorrent3/data/local_store.dart';
+import 'package:vtorrent/data/local_store.dart';
 
 void main() {
   test('LocalStore persists window size, position and maximized state', () async {
-    final dir = Directory.systemTemp.createTempSync('vtorrent3_window_test_');
+    final dir = Directory.systemTemp.createTempSync('vtorrent_window_test_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final store = LocalStore(dir);
 
@@ -26,7 +26,7 @@ void main() {
   });
 
   test('LocalStore falls back to null for missing or corrupt window state', () async {
-    final dir = Directory.systemTemp.createTempSync('vtorrent3_window_corrupt_');
+    final dir = Directory.systemTemp.createTempSync('vtorrent_window_corrupt_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final store = LocalStore(dir);
     await dir.create(recursive: true);

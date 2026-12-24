@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vtorrent3/core/formatters.dart';
-import 'package:vtorrent3/data/capabilities.dart';
-import 'package:vtorrent3/data/sync_merger.dart';
-import 'package:vtorrent3/models/profile.dart';
-import 'package:vtorrent3/models/torrent.dart';
+import 'package:vtorrent/core/formatters.dart';
+import 'package:vtorrent/data/capabilities.dart';
+import 'package:vtorrent/data/sync_merger.dart';
+import 'package:vtorrent/models/profile.dart';
+import 'package:vtorrent/models/torrent.dart';
 
 void main() {
   group('Fmt', () {

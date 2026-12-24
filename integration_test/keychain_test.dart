@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:vtorrent3/data/local_store.dart';
-import 'package:vtorrent3/models/profile.dart';
+import 'package:vtorrent/data/local_store.dart';
+import 'package:vtorrent/models/profile.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

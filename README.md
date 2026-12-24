@@ -65,6 +65,21 @@ flutter run -d macos \
 
 > Use `dart tool/fake_qbt_server.dart` rather than `dart run` if your Flutter setup eagerly runs build hooks for desktop plugins.
 
+### Host the fake server on a Dart-only machine (e.g. Debian)
+
+The fake server uses only the Dart SDK (`dart:io` and the pure-Dart preference schema) — no Flutter install and no `pub get` are required. Copy the two files preserving their relative layout:
+
+```bash
+# On the Debian server
+mkdir -p /opt/vtorrent/tool /opt/vtorrent/lib/features/preferences
+# copy tool/fake_qbt_server.dart -> /opt/vtorrent/tool/
+# copy lib/features/preferences/preference_schema.dart -> /opt/vtorrent/lib/features/preferences/
+
+dart /opt/vtorrent/tool/fake_qbt_server.dart --host 0.0.0.0 --port 8088
+```
+
+Then point vTorrent at `http://<debian-host>:8088` with username `admin` / password `adminadmin`. `--host` defaults to `127.0.0.1` for local use; use `0.0.0.0` (and firewall/reverse proxy as appropriate) to accept remote connections.
+
 ## Architecture
 
 ```text

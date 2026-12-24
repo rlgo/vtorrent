@@ -1,4 +1,4 @@
-name: vtorrent3
+name: vtorrent
 description: "vTorrent — a native Flutter desktop client for qBittorrent."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.

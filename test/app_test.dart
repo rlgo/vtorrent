@@ -5,15 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vtorrent3/app.dart';
-import 'package:vtorrent3/core/theme.dart';
-import 'package:vtorrent3/data/local_store.dart';
-import 'package:vtorrent3/data/qbt_client.dart';
-import 'package:vtorrent3/models/profile.dart';
-import 'package:vtorrent3/state/app_providers.dart';
-import 'package:vtorrent3/widgets/common.dart';
-import 'package:vtorrent3/widgets/data_table.dart';
-import 'package:vtorrent3/widgets/logo.dart';
+import 'package:vtorrent/app.dart';
+import 'package:vtorrent/core/theme.dart';
+import 'package:vtorrent/data/local_store.dart';
+import 'package:vtorrent/data/qbt_client.dart';
+import 'package:vtorrent/models/profile.dart';
+import 'package:vtorrent/state/app_providers.dart';
+import 'package:vtorrent/widgets/common.dart';
+import 'package:vtorrent/widgets/data_table.dart';
+import 'package:vtorrent/widgets/logo.dart';
 
 import '../tool/fake_qbt_server.dart';
 
@@ -40,7 +40,7 @@ Future<void> _pumpUntil(WidgetTester tester, Finder finder, {int maxTicks = 120}
 }
 
 Future<AppBootstrap> _bootstrap(List<Profile> profiles, AppSettings settings, MemorySecretStore secrets) async {
-  final dir = Directory.systemTemp.createTempSync('vtorrent3_test_');
+  final dir = Directory.systemTemp.createTempSync('vtorrent_test_');
   return AppBootstrap(store: LocalStore(Directory('${dir.path}/data')), secrets: secrets, profiles: profiles, settings: settings);
 }
 

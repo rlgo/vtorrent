@@ -5,11 +5,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' as shelf_io;
-import 'package:vtorrent3/core/errors.dart';
-import 'package:vtorrent3/data/qbt_client.dart';
-import 'package:vtorrent3/data/sync_merger.dart';
-import 'package:vtorrent3/features/preferences/preference_schema.dart';
-import 'package:vtorrent3/models/profile.dart';
+import 'package:vtorrent/core/errors.dart';
+import 'package:vtorrent/data/qbt_client.dart';
+import 'package:vtorrent/data/sync_merger.dart';
+import 'package:vtorrent/features/preferences/preference_schema.dart';
+import 'package:vtorrent/models/profile.dart';
 
 import '../tool/fake_qbt_server.dart';
 

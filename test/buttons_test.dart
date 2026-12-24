@@ -1,8 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vtorrent3/core/theme.dart';
-import 'package:vtorrent3/widgets/common.dart';
+import 'package:vtorrent/core/theme.dart';
+import 'package:vtorrent/widgets/common.dart';
 
 Widget _gallery(ThemeData theme, ValueChanged<String> onMenuSelected) {
   return MaterialApp(

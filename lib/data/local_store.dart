@@ -332,8 +332,8 @@ class KeychainSecretStore implements SecretStore {
 
   final FlutterSecureStorage _storage;
 
-  String _passwordKey(String id) => 'com.vtorrent.vtorrent3.profile.$id.password';
-  String _apiKeyKey(String id) => 'com.vtorrent.vtorrent3.profile.$id.apiKey';
+  String _passwordKey(String id) => 'com.vtorrent.profile.$id.password';
+  String _apiKeyKey(String id) => 'com.vtorrent.profile.$id.apiKey';
 
   @override
   Future<SecretBundle> read(String profileId) async {
