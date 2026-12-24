@@ -8,16 +8,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:shelf/shelf.dart' as shelf;
+import 'package:shelf/shelf_io.dart' as shelf_io;
 import '../lib/features/preferences/preference_schema.dart';
-
-/// Minimal HTTP response used by the built-in server (no external packages).
-class _FakeResponse {
-  const _FakeResponse(this.statusCode, this.bytes, this.headers);
-
-  final int statusCode;
-  final List<int> bytes;
-  final Map<String, String> headers;
-}
 
 class FakeQbtServer {
   FakeQbtServer({this.port = 8088, this.host = '127.0.0.1'});
@@ -63,10 +56,8 @@ class FakeQbtServer {
 
   Future<int> start() async {
     _seed();
-    _server = await HttpServer.bind(host, port);
-    _server!.listen((request) {
-      unawaited(_serve(request));
-    });
+    final handler = const shelf.Pipeline().addHandler(_handle);
+    _server = await shelf_io.serve(handler, host, port);
     return _server!.port;
   }
 
@@ -79,72 +70,53 @@ class FakeQbtServer {
   // HTTP plumbing
   // ---------------------------------------------------------------------------
 
-  _FakeResponse _json(Object? body, {int status = 200}) => _FakeResponse(status, utf8.encode(jsonEncode(body)), {'content-type': 'application/json; charset=utf-8'});
+  shelf.Response _json(Object? body, {int status = 200}) => shelf.Response(status, body: jsonEncode(body), headers: {'content-type': 'application/json; charset=utf-8'});
 
-  _FakeResponse _text(String body, {int status = 200, Map<String, String>? headers}) => _FakeResponse(status, utf8.encode(body), {'content-type': 'text/plain; charset=utf-8', ...?headers});
+  shelf.Response _text(String body, {int status = 200, Map<String, String>? headers}) => shelf.Response(status, body: body, headers: {'content-type': 'text/plain; charset=utf-8', ...?headers});
 
-  _FakeResponse _empty({int status = 200, Map<String, String>? headers}) => _FakeResponse(status, const [], headers ?? const {});
+  shelf.Response _empty({int status = 200, Map<String, String>? headers}) => shelf.Response(status, headers: headers);
 
-  Future<void> _serve(HttpRequest request) async {
+  Future<shelf.Response> _handle(shelf.Request request) async {
+    final path = '/${request.url.path}';
+    final bytes = await request.read().expand((chunk) => chunk).toList();
+    final body = utf8.decode(bytes, allowMalformed: true);
+    final query = request.url.queryParameters;
+    final contentType = request.headers['content-type'] ?? '';
+    final params = <String, String>{...query};
+    if (contentType.contains('application/x-www-form-urlencoded')) {
+      params.addAll(Uri.splitQueryString(body, encoding: utf8));
+    }
     try {
-      final path = request.uri.path;
-      final bytes = await request.fold<List<int>>(<int>[], (acc, chunk) => acc..addAll(chunk));
-      final body = utf8.decode(bytes, allowMalformed: true);
-      final query = request.uri.queryParameters;
-      final contentType = request.headers.value(HttpHeaders.contentTypeHeader) ?? '';
-      final params = <String, String>{...query};
-      if (contentType.contains('application/x-www-form-urlencoded')) {
-        params.addAll(Uri.splitQueryString(body, encoding: utf8));
-      }
-      _FakeResponse response;
-      try {
-        if (!path.startsWith('/api/v2/')) {
-          response = _text('Not found', status: 404);
-        } else {
-          final action = path.substring('/api/v2'.length);
-          if (action == '/auth/login') {
-            final user = params['username'] ?? '';
-            final pass = params['password'] ?? '';
-            response = user == username && pass == password
-                ? _text('Ok.', headers: {'set-cookie': '$sessionCookie; Path=/; HttpOnly'})
-                : _text('Fails.', status: 200);
-          } else {
-            // All other endpoints require the session cookie.
-            final cookie = request.headers.value(HttpHeaders.cookieHeader) ?? '';
-            if (!cookie.contains('SID=fake-session-42')) {
-              response = _text('Forbidden', status: 403);
-            } else if (request.method == 'GET') {
-              response = _handleGet(action, query);
-            } else {
-              if (action.startsWith('/torrents/')) {
-                _dirtyHashes.addAll(_torrents.map((t) => t.hash));
-              }
-              response = _handlePost(action, params, contentType, body, bytes);
-            }
-          }
+      if (!path.startsWith('/api/v2/')) return _text('Not found', status: 404);
+      final action = path.substring('/api/v2'.length);
+
+      if (action == '/auth/login') {
+        final user = params['username'] ?? '';
+        final pass = params['password'] ?? '';
+        if (user == username && pass == password) {
+          return _text('Ok.', headers: {'set-cookie': '$sessionCookie; Path=/; HttpOnly'});
         }
-      } catch (e, st) {
-        stderr.writeln('Fake server error for $path: $e\n$st');
-        response = _text('Internal error: $e', status: 500);
+        return _text('Fails.', status: 200);
       }
-      request.response.statusCode = response.statusCode;
-      response.headers.forEach((name, value) {
-        if (name.toLowerCase() == 'content-length') return;
-        request.response.headers.set(name, value);
-      });
-      request.response.contentLength = response.bytes.length;
-      request.response.add(response.bytes);
-      await request.response.close();
+
+      // All other endpoints require the session cookie.
+      final cookie = request.headers['cookie'] ?? '';
+      if (!cookie.contains('SID=fake-session-42')) {
+        return _text('Forbidden', status: 403);
+      }
+
+      if (request.method == 'GET') return _handleGet(action, query);
+      if (action.startsWith('/torrents/')) {
+        _dirtyHashes.addAll(_torrents.map((t) => t.hash));
+      }
+      return _handlePost(action, params, contentType, body, bytes);
     } catch (e, st) {
-      stderr.writeln('Fake server connection error: $e\n$st');
-      try {
-        request.response.statusCode = 500;
-        await request.response.close();
-      } catch (_) {}
+      stderr.writeln('Fake server error for $path: $e\n$st');
+      return _text('Internal error: $e', status: 500);
     }
   }
 
-  _FakeResponse _handleGet(String action, Map<String, String> query) {
+  shelf.Response _handleGet(String action, Map<String, String> query) {
     switch (action) {
       case '/app/version':
         return _text(appVersion);
@@ -195,15 +167,15 @@ class FakeQbtServer {
         return _json(_allTags());
       case '/torrents/export':
         final t = _find(query['hash'] ?? '');
-        return _FakeResponse(200, utf8.encode('d8:announce20:http://fake.tracker4:infod4:name${t?.name.length ?? 0}:${t?.name ?? ''}ee'), {'content-type': 'application/x-bittorrent'});
+        return shelf.Response.ok(utf8.encode('d8:announce20:http://fake.tracker4:infod4:name${t?.name.length ?? 0}:${t?.name ?? ''}ee'), headers: {'content-type': 'application/x-bittorrent'});
       case '/torrents/downloadFile':
         final hash = query['hash'] ?? '';
         final file = query['file'] ?? '';
         final t = _find(hash);
         final exists = t != null && _filesFor(hash).any((f) => (f['name'] ?? '').toString() == file);
-        if (!exists) return _text('File not found', status: 404);
+        if (!exists) return shelf.Response.notFound('File not found');
         final bytes = List<int>.generate(256 * 1024, (i) => i & 0xff);
-        return _FakeResponse(200, bytes, {'content-type': 'application/octet-stream', 'content-length': '${bytes.length}'});
+        return shelf.Response.ok(bytes, headers: {'content-type': 'application/octet-stream', 'content-length': '${bytes.length}'});
       case '/log/main':
         final last = int.tryParse(query['last_known_id'] ?? '-1') ?? -1;
         _logTick++;
@@ -239,13 +211,13 @@ class FakeQbtServer {
         return _json(tasks);
       case '/torrentcreator/torrentFile':
         final id = query['taskID'] ?? '';
-        return _FakeResponse(200, utf8.encode('fake-torrent-$id'), {'content-type': 'application/x-bittorrent'});
+        return shelf.Response.ok(utf8.encode('fake-torrent-$id'), headers: {'content-type': 'application/x-bittorrent'});
       default:
         return _text('Not Found', status: 404);
     }
   }
 
-  _FakeResponse _handlePost(String action, Map<String, String> params, String contentType, String body, List<int> bytes) {
+  shelf.Response _handlePost(String action, Map<String, String> params, String contentType, String body, List<int> bytes) {
     final hashes = (params['hashes'] ?? '').split('|').where((e) => e.isNotEmpty).toList();
     final targets = hashes.isEmpty ? <_FakeTorrent>[] : _torrents.where((t) => hashes.contains(t.hash)).toList();
     switch (action) {

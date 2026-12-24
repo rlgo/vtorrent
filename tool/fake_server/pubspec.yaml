@@ -1,0 +1,9 @@
+name: vtorrent_fake_server
+description: Standalone Dart-only launcher for the vTorrent fake qBittorrent server.
+publish_to: none
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  shelf: ^1.4.3
