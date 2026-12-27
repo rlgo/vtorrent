@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>vTorrent — Native qBittorrent desktop client for macOS</title>
+  <meta name="description" content="vTorrent is a fast, native macOS desktop client for qBittorrent. Control one or many qBittorrent instances over the Web API — no browser tab required.">
+  <meta property="og:title" content="vTorrent — A faster command center for qBittorrent">
+  <meta property="og:description" content="A focused, native macOS client for every qBittorrent instance you run — local or remote.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/logo.png">
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="vTorrent home">
+        <img src="assets/logo.png" alt="" width="34" height="34">
+        <span class="brand-name">vTorrent</span>
+        <span class="brand-tag">DESKTOP</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#screenshots">Screenshots</a>
+        <a href="#features">Features</a>
+        <a href="#requirements">Requirements</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="icon-link" href="https://github.com/rlgo/vtorrent" target="_blank" rel="noopener noreferrer" aria-label="vTorrent on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+        <a class="btn btn-primary btn-small" href="https://github.com/rlgo/vtorrent/releases" target="_blank" rel="noopener noreferrer">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="glow glow-blue" aria-hidden="true"></div>
+      <div class="glow glow-green" aria-hidden="true"></div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <span class="eyebrow">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/></svg>
+            Native desktop control for qBittorrent
+          </span>
+
+          <h1>Your transfers.<br><span class="accent">A faster command center.</span></h1>
+
+          <p class="lead">
+            A focused, native macOS client for every qBittorrent instance you run — local or remote.
+            Connect directly over the Web API and manage thousands of torrents without opening a browser tab.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-large" href="https://github.com/rlgo/vtorrent/releases" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Download for macOS
+            </a>
+            <a class="btn btn-secondary btn-large" href="https://github.com/rlgo/vtorrent" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+              View on GitHub
+            </a>
+          </div>
+
+          <ul class="hero-meta" aria-label="At a glance">
+            <li>macOS 13+</li>
+            <li>qBittorrent 4.6 → 5.3</li>
+            <li>Keychain-backed secrets</li>
+            <li>No cloud in between</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-label="vTorrent transfer console screenshot">
+          <div class="window-frame">
+            <div class="window-bar">
+              <span class="dot dot-red"></span>
+              <span class="dot dot-yellow"></span>
+              <span class="dot dot-green"></span>
+              <span class="window-title">vTorrent</span>
+            </div>
+            <button class="zoom-screen" type="button" data-lightbox="assets/screenshots/transfers.png" data-lightbox-alt="vTorrent transfer console showing a live list of torrents with filters and transfer speeds" aria-label="Expand transfer console screenshot">
+              <img src="assets/screenshots/transfers.png" alt="vTorrent transfer console showing a live list of torrents with filters and transfer speeds" width="1440" height="873">
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section screenshots" id="screenshots">
+      <div class="container">
+        <div class="section-heading">
+          <span class="section-kicker">A look inside</span>
+          <h2>Everything you need, in one native window.</h2>
+          <p>Built for power users who live in their transfer list. Dense, fast and keyboard-friendly, with the full feature set of the qBittorrent WebUI.</p>
+        </div>
+
+        <div class="shot-grid">
+          <figure class="shot">
+            <div class="shot-frame">
+              <button class="zoom-screen" type="button" data-lightbox="assets/screenshots/details.png" data-lightbox-alt="vTorrent torrent details drawer with live piece map, files and metadata" aria-label="Expand torrent details screenshot">
+                <img src="assets/screenshots/details.png" alt="vTorrent torrent details drawer with live piece map, files and metadata" width="1440" height="873" loading="lazy">
+              </button>
+            </div>
+            <figcaption>
+              <strong>Deep torrent details</strong>
+              <span>Live piece map, files, trackers, peers and web seeds in a resizable overlay drawer.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <div class="shot-frame">
+              <button class="zoom-screen" type="button" data-lightbox="assets/screenshots/peers.png" data-lightbox-alt="vTorrent peers tab listing connected peers with countries, clients, flags and speeds" aria-label="Expand peers listing screenshot">
+                <img src="assets/screenshots/peers.png" alt="vTorrent peers tab listing connected peers with countries, clients, flags and speeds" width="1440" height="873" loading="lazy">
+              </button>
+            </div>
+            <figcaption>
+              <strong>Peer listing</strong>
+              <span>Inspect connected peers with country flags, client, connection flags, progress and live download and upload rates.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <div class="shot-frame">
+              <button class="zoom-screen" type="button" data-lightbox="assets/screenshots/search.png" data-lightbox-alt="vTorrent search results from qBittorrent search plugins" aria-label="Expand search results screenshot">
+                <img src="assets/screenshots/search.png" alt="vTorrent search results from qBittorrent search plugins" width="1440" height="873" loading="lazy">
+              </button>
+            </div>
+            <figcaption>
+              <strong>Search &amp; RSS</strong>
+              <span>Search torrents with plugins and automate downloads with RSS rules.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <div class="shot-frame">
+              <button class="zoom-screen" type="button" data-lightbox="assets/screenshots/statistics.png" data-lightbox-alt="vTorrent statistics dialog with a live transfer speed chart and session, all-time, performance and cache metrics" aria-label="Expand statistics screenshot">
+                <img src="assets/screenshots/statistics.png" alt="vTorrent statistics dialog with a live transfer speed chart and session, all-time, performance and cache metrics" width="1440" height="873" loading="lazy">
+              </button>
+            </div>
+            <figcaption>
+              <strong>Statistics</strong>
+              <span>Live transfer speed chart alongside session, all-time, performance and cache metrics.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section features" id="features">
+      <div class="container">
+        <div class="section-heading">
+          <span class="section-kicker">Features</span>
+          <h2>Built to replace the browser tab.</h2>
+          <p>Every control you expect from qBittorrent, redesigned as a focused desktop experience.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 6v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Live transfer console</h3>
+            <p>Filter, sort and act on thousands of torrents with instant feedback. Virtualised tables, resizable columns and drag-to-reorder headers.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v6m0 0 3-3m-3 3L9 6M5 12l7 7 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Full torrent control</h3>
+            <p>Start, stop, force start, recheck, reannounce, set priority, manage share limits, export <code>.torrent</code> files and copy magnet links.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v6H4zM4 13h7v6H4zM13 13h7v6h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Deep torrent details</h3>
+            <p>A resizable details drawer with a live piece map, file priorities, streamed file downloads, trackers, peers and web seeds.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Search, RSS &amp; more</h3>
+            <p>Multiple search jobs and plugin management, RSS feeds with auto-download rules, logs, statistics, cookies and a server-side torrent creator.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="17" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="14" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            </div>
+            <h3>Complete preferences</h3>
+            <p>Edit server settings across Behavior, Downloads, Connection, Speed, BitTorrent, RSS, WebUI and Advanced — sending only changed fields.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.8 8.2 7 10 4.2-1.8 7-5.5 7-10V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Secure profiles</h3>
+            <p>Multiple saved connections with Keychain-backed passwords and API keys, optional self-signed TLS exceptions and SHA-256 certificate pinning.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14M9 4v16M15 4v16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>qBittorrent 4.6 → 5.3</h3>
+            <p>Version-aware controls work with the Web API features your server supports, from legacy resume/pause to modern API keys and session controls.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Desktop-focused</h3>
+            <p>Dark, light and system themes, row density options, native keyboard shortcuts and confirmations for destructive actions.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section requirements" id="requirements">
+      <div class="container req-grid">
+        <div class="section-heading heading-left">
+          <span class="section-kicker">Requirements</span>
+          <h2>Get started in a few clicks.</h2>
+          <p>Download the app, point it at your qBittorrent WebUI and connect. No server-side companion or account needed.</p>
+        </div>
+
+        <div class="req-cards">
+          <div class="req-card">
+            <span class="req-num">01</span>
+            <h3>macOS 13 or newer</h3>
+            <p>Built with Flutter for native macOS performance. Windows and Linux support is planned for the future.</p>
+          </div>
+          <div class="req-card">
+            <span class="req-num">02</span>
+            <h3>Reachable qBittorrent WebUI</h3>
+            <p>qBittorrent 4.6.x – 5.3.x with Web API 2.8+, using a username/password or an API key (5.2+).</p>
+          </div>
+          <div class="req-card">
+            <span class="req-num">03</span>
+            <h3>Connect and go</h3>
+            <p>Enter the WebUI address, test the connection and start controlling your transfers right away.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="container cta-inner">
+        <div>
+          <h2>Take control of your transfers.</h2>
+          <p>Download vTorrent for macOS from GitHub Releases.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary btn-large" href="https://github.com/rlgo/vtorrent/releases" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download for macOS
+          </a>
+          <a class="btn btn-secondary btn-large" href="https://github.com/rlgo/vtorrent" target="_blank" rel="noopener noreferrer">View source</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.png" alt="" width="28" height="28">
+        <div>
+          <strong>vTorrent</strong>
+          <span>A native Flutter desktop client for qBittorrent.</span>
+        </div>
+      </div>
+
+      <p class="disclaimer">vTorrent is an independent project. It does not include, modify or bundle qBittorrent.</p>
+
+      <div class="footer-links">
+        <a href="https://github.com/rlgo/vtorrent" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/rlgo/vtorrent/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="#top">Back to top</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview" hidden>
+    <div class="lightbox-backdrop" data-lightbox-close></div>
+    <button class="lightbox-close" type="button" data-lightbox-close aria-label="Close screenshot preview">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <figure class="lightbox-figure">
+      <img id="lightbox-img" src="" alt="">
+    </figure>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
