@@ -24,6 +24,7 @@ import '../statistics/statistics_dialog.dart';
 import '../transfers/speed_limits_dialog.dart';
 import '../transfers/transfers_page.dart';
 import '../transfers/transfers_top_bar.dart';
+import '../../widgets/app_icons.dart';
 
 enum AppSection { transfers, search, rss, logs, preferences }
 
@@ -221,7 +222,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           const SizedBox(height: 10),
           _RailButton(
             key: const ValueKey('rail-transfers'),
-            icon: Icons.swap_vert_rounded,
+            icon: AppIcons.swapVert,
             label: 'Transfers',
             active: _section == AppSection.transfers,
             onTap: () => _go(AppSection.transfers),
@@ -229,7 +230,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           _RailButton(
             key: const ValueKey('rail-search'),
-            icon: Icons.manage_search_rounded,
+            icon: AppIcons.manageSearch,
             label: 'Search',
             active: _section == AppSection.search,
             onTap: () => _go(AppSection.search),
@@ -237,7 +238,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           _RailButton(
             key: const ValueKey('rail-rss'),
-            icon: Icons.rss_feed_rounded,
+            icon: AppIcons.rssFeed,
             label: 'RSS',
             active: _section == AppSection.rss,
             onTap: () => _go(AppSection.rss),
@@ -245,7 +246,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           _RailButton(
             key: const ValueKey('rail-log'),
-            icon: Icons.receipt_long_outlined,
+            icon: AppIcons.receiptLong,
             label: 'Log',
             active: _section == AppSection.logs,
             onTap: () => _go(AppSection.logs),
@@ -254,7 +255,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           const Spacer(),
           _RailButton(
             key: const ValueKey('rail-create'),
-            icon: Icons.add_box_outlined,
+            icon: AppIcons.addBox,
             label: 'Create',
             enabled: creatorAvailable,
             tooltip: creatorAvailable
@@ -264,14 +265,14 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           _RailButton(
             key: const ValueKey('rail-stats'),
-            icon: Icons.query_stats_rounded,
+            icon: AppIcons.queryStats,
             label: 'Stats',
             tooltip: 'Statistics',
             onTap: () => showStatisticsDialog(context),
           ),
           _RailButton(
             key: const ValueKey('rail-cookies'),
-            icon: Icons.cookie_outlined,
+            icon: AppIcons.cookie,
             label: 'Cookies',
             enabled: cookiesAvailable,
             tooltip: cookiesAvailable
@@ -285,7 +286,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           _RailButton(
             key: const ValueKey('rail-options'),
-            icon: Icons.settings_suggest_outlined,
+            icon: AppIcons.settings,
             label: 'Options',
             active: _section == AppSection.preferences,
             onTap: () => _go(AppSection.preferences),
@@ -294,7 +295,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           _RailButton(
             key: const ValueKey('rail-about'),
-            icon: Icons.info_outline_rounded,
+            icon: AppIcons.infoOutline,
             label: 'About',
             tooltip: 'About vTorrent',
             onTap: () => about.showAboutDialog(context),
@@ -349,8 +350,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     Widget buildPauseButton() => AppIconButton(
           compact: true,
           icon: server.sessionState
-              ? Icons.pause_circle_outline_rounded
-              : Icons.play_circle_outline_rounded,
+              ? AppIcons.pauseCircleOutline
+              : AppIcons.playCircleOutline,
           tooltip: server.sessionState
               ? 'Pause session (all transfers)'
               : 'Resume session',
@@ -430,7 +431,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             child: Row(
                               children: [
                                 Icon(
-                                  Icons.dns_outlined,
+                                  AppIcons.dns,
                                   size: 15,
                                   color: palette.muted,
                                 ),
@@ -453,7 +454,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       child: Row(
                         children: [
                           Icon(
-                            Icons.manage_accounts_outlined,
+                            AppIcons.manageAccounts,
                             size: 16,
                             color: palette.muted,
                           ),
@@ -471,7 +472,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       child: Row(
                         children: [
                           Icon(
-                            Icons.logout_rounded,
+                            AppIcons.logout,
                             size: 16,
                             color: palette.danger,
                           ),
@@ -518,7 +519,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ),
                       const SizedBox(width: 2),
                       Icon(
-                        Icons.expand_more_rounded,
+                        AppIcons.expandMore,
                         size: 14,
                         color: palette.muted,
                       ),
@@ -592,7 +593,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   height: 28,
                   child: Center(
                     child: Icon(
-                      Icons.speed_rounded,
+                      AppIcons.speed,
                       size: 15,
                       color: server.useAltSpeedLimits
                           ? palette.warning
@@ -606,14 +607,14 @@ class _AppShellState extends ConsumerState<AppShell> {
           const SizedBox(width: 2),
           AppIconButton(
             compact: true,
-            icon: Icons.tune_rounded,
+            icon: AppIcons.tune,
             tooltip: 'Speed limits',
             onPressed: () => showSpeedLimitsDialog(context),
           ),
           const SizedBox(width: 12),
           _HeaderStat(
             key: const ValueKey('header-stat-download'),
-            icon: Icons.south_rounded,
+            icon: AppIcons.south,
             color: palette.download,
             label: 'Download',
             value: Fmt.speed(server.dlInfoSpeed),
@@ -624,7 +625,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           const SizedBox(width: 10),
           _HeaderStat(
             key: const ValueKey('header-stat-upload'),
-            icon: Icons.north_rounded,
+            icon: AppIcons.north,
             color: palette.success,
             label: 'Upload',
             value: Fmt.speed(server.upInfoSpeed),
@@ -667,7 +668,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: CircularProgressIndicator(strokeWidth: 1.8, color: color),
             )
           else
-            Icon(Icons.lock_outline_rounded, size: 15, color: color),
+            Icon(AppIcons.lockOutline, size: 15, color: color),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
@@ -690,7 +691,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           else ...[
             AppButton(
               label: 'Reconnect',
-              icon: Icons.refresh_rounded,
+              icon: AppIcons.refresh,
               dense: true,
               variant: AppButtonVariant.primary,
               onPressed: () => ref.read(sessionProvider.notifier).reconnect(),

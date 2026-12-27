@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import '../transfers/remote_directory_dialog.dart';
+import '../../widgets/app_icons.dart';
 
 class _RssNode {
   _RssNode({required this.name, required this.path, required this.isFolder, this.url = '', this.uid = '', this.children = const [], this.articles = const [], this.isLoading = false, this.hasError = false});
@@ -225,14 +226,14 @@ class _RssPageState extends ConsumerState<RssPage> {
       context: context,
       position: RelativeRect.fromRect(Rect.fromLTWH(local.dx, local.dy, 0, 0), Offset.zero & overlay.size),
       items: [
-        MenuAction(value: 'addFolder', icon: Icons.create_new_folder_outlined, label: 'New folder here', enabled: node.isFolder),
-        MenuAction(value: 'addFeed', icon: Icons.add_link_rounded, label: 'Add feed here', enabled: node.isFolder),
+        MenuAction(value: 'addFolder', icon: AppIcons.createNewFolder, label: 'New folder here', enabled: node.isFolder),
+        MenuAction(value: 'addFeed', icon: AppIcons.addLink, label: 'Add feed here', enabled: node.isFolder),
         const PopupMenuDivider(height: 9),
-        MenuAction(value: 'refresh', icon: Icons.refresh_rounded, label: 'Refresh'),
-        MenuAction(value: 'read', icon: Icons.mark_email_read_outlined, label: 'Mark all as read'),
-        MenuAction(value: 'move', icon: Icons.drive_file_move_outline, label: 'Rename or move…'),
+        MenuAction(value: 'refresh', icon: AppIcons.refresh, label: 'Refresh'),
+        MenuAction(value: 'read', icon: AppIcons.markEmailRead, label: 'Mark all as read'),
+        MenuAction(value: 'move', icon: AppIcons.driveFileMove, label: 'Rename or move…'),
         const PopupMenuDivider(height: 9),
-        MenuAction(value: 'remove', icon: Icons.delete_outline_rounded, label: 'Remove…', danger: true),
+        MenuAction(value: 'remove', icon: AppIcons.deleteOutline, label: 'Remove…', danger: true),
       ],
     );
     if (action == null || !mounted) return;
@@ -337,12 +338,12 @@ class _RssPageState extends ConsumerState<RssPage> {
       context: context,
       position: RelativeRect.fromRect(Rect.fromLTWH(local.dx, local.dy, 0, 0), Offset.zero & overlay.size),
       items: [
-        MenuAction(value: 'edit', icon: Icons.edit_outlined, label: 'Edit rule…'),
-        MenuAction(value: 'matches', icon: Icons.fact_check_outlined, label: 'Preview matching articles'),
-        MenuAction(value: 'clone', icon: Icons.copy_all_rounded, label: 'Clone rule…'),
-        MenuAction(value: 'rename', icon: Icons.drive_file_rename_outline_rounded, label: 'Rename rule…'),
+        MenuAction(value: 'edit', icon: AppIcons.edit, label: 'Edit rule…'),
+        MenuAction(value: 'matches', icon: AppIcons.factCheck, label: 'Preview matching articles'),
+        MenuAction(value: 'clone', icon: AppIcons.copyAll, label: 'Clone rule…'),
+        MenuAction(value: 'rename', icon: AppIcons.driveFileRenameOutline, label: 'Rename rule…'),
         const PopupMenuDivider(height: 9),
-        MenuAction(value: 'delete', icon: Icons.delete_outline_rounded, label: 'Delete rule…', danger: true),
+        MenuAction(value: 'delete', icon: AppIcons.deleteOutline, label: 'Delete rule…', danger: true),
       ],
     );
     if (action == null || !mounted) return;
@@ -378,7 +379,7 @@ class _RssPageState extends ConsumerState<RssPage> {
         builder: (context) => AppDialog(
           title: 'Matching articles · $name',
           subtitle: 'Articles currently in the RSS reader that match this rule.',
-          icon: Icons.fact_check_outlined,
+          icon: AppIcons.factCheck,
           width: 620,
           actions: [AppButton(label: 'Close', variant: AppButtonVariant.primary, onPressed: () => Navigator.of(context).pop())],
           child: Column(
@@ -422,14 +423,14 @@ class _RssPageState extends ConsumerState<RssPage> {
               ),
               const Spacer(),
               if (_tab == 0) ...[
-                AppButton(label: 'Add folder', icon: Icons.create_new_folder_outlined, dense: true, variant: AppButtonVariant.ghost, onPressed: _addFolder),
-                AppButton(label: 'Add feed', icon: Icons.add_link_rounded, dense: true, variant: AppButtonVariant.primary, onPressed: _addFeed),
+                AppButton(label: 'Add folder', icon: AppIcons.createNewFolder, dense: true, variant: AppButtonVariant.ghost, onPressed: _addFolder),
+                AppButton(label: 'Add feed', icon: AppIcons.addLink, dense: true, variant: AppButtonVariant.primary, onPressed: _addFeed),
                 const SizedBox(width: 4),
-                AppIconButton(icon: Icons.refresh_rounded, tooltip: 'Refresh feeds from server', onPressed: _refreshing ? null : () => _reloadItems()),
+                AppIconButton(icon: AppIcons.refresh, tooltip: 'Refresh feeds from server', onPressed: _refreshing ? null : () => _reloadItems()),
               ] else ...[
-                AppButton(label: 'New rule', icon: Icons.add_rounded, dense: true, variant: AppButtonVariant.primary, onPressed: () => _editRule(null)),
+                AppButton(label: 'New rule', icon: AppIcons.add, dense: true, variant: AppButtonVariant.primary, onPressed: () => _editRule(null)),
                 const SizedBox(width: 4),
-                AppIconButton(icon: Icons.refresh_rounded, tooltip: 'Reload rules', onPressed: _reloadRules),
+                AppIconButton(icon: AppIcons.refresh, tooltip: 'Reload rules', onPressed: _reloadRules),
               ],
             ],
           ),
@@ -484,7 +485,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                   padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
                   children: [
                     _TreeRow(
-                      icon: Icons.rss_feed_rounded,
+                      icon: AppIcons.rssFeed,
                       label: 'All feeds',
                       count: _allFeeds.fold<int>(0, (s, f) => s + f.unread),
                       selected: _selectedPath == null,
@@ -513,7 +514,7 @@ class _RssPageState extends ConsumerState<RssPage> {
     final expanded = _expanded.contains(node.path);
     final rows = <Widget>[
       _TreeRow(
-        icon: node.isFolder ? (expanded ? Icons.folder_open_rounded : Icons.folder_rounded) : Icons.rss_feed_rounded,
+        icon: node.isFolder ? (expanded ? AppIcons.folderOpen : AppIcons.folder) : AppIcons.rssFeed,
         label: node.name,
         count: node.unread,
         selected: _selectedPath == node.path,
@@ -567,9 +568,9 @@ class _RssPageState extends ConsumerState<RssPage> {
               if (items.isNotEmpty) Pill('$unread unread · ${items.length} articles', dense: true, color: unread > 0 ? context.colors.primary : null),
               const SizedBox(width: 8),
               if (markTarget != null)
-                AppButton(label: 'Mark all read', icon: Icons.mark_email_read_outlined, dense: true, variant: AppButtonVariant.ghost, onPressed: unread == 0 ? null : markTarget),
+                AppButton(label: 'Mark all read', icon: AppIcons.markEmailRead, dense: true, variant: AppButtonVariant.ghost, onPressed: unread == 0 ? null : markTarget),
               if (node != null)
-                AppIconButton(compact: true, icon: Icons.refresh_rounded, tooltip: 'Refresh this ${node.isFolder ? 'folder' : 'feed'}', onPressed: () async {
+                AppIconButton(compact: true, icon: AppIcons.refresh, tooltip: 'Refresh this ${node.isFolder ? 'folder' : 'feed'}', onPressed: () async {
                     await _run(() => ref.read(clientProvider)!.rssRefreshItem(node.path), success: 'Refresh requested');
                     await Future<void>.delayed(const Duration(milliseconds: 700));
                     if (mounted) await _reloadItems(silent: true);
@@ -580,10 +581,10 @@ class _RssPageState extends ConsumerState<RssPage> {
         Expanded(
           child: items.isEmpty
               ? EmptyState(
-                  icon: Icons.rss_feed_rounded,
+                  icon: AppIcons.rssFeed,
                   title: node == null ? 'No articles yet' : 'No articles in this ${node.isFolder ? 'folder' : 'feed'}',
                   message: node == null && _tree.isEmpty ? 'Add an RSS feed to start reading articles. Feeds with torrent enclosures can send downloads straight to qBittorrent.' : 'Refresh the feed or check that its URL is still valid.',
-                  action: _tree.isEmpty ? AppButton(label: 'Add feed', icon: Icons.add_link_rounded, variant: AppButtonVariant.primary, onPressed: _addFeed) : null,
+                  action: _tree.isEmpty ? AppButton(label: 'Add feed', icon: AppIcons.addLink, variant: AppButtonVariant.primary, onPressed: _addFeed) : null,
                 )
               : ListView.separated(
                   itemCount: items.length,
@@ -624,10 +625,10 @@ class _RssPageState extends ConsumerState<RssPage> {
     final names = _rules.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     if (names.isEmpty) {
       return EmptyState(
-        icon: Icons.auto_awesome_motion_outlined,
+        icon: AppIcons.autoAwesomeMotion,
         title: 'No auto-download rules',
         message: 'Rules watch your RSS feeds and automatically add matching torrents to qBittorrent with the options you choose — for example a category, save path, regex filter or smart episode filter.',
-        action: AppButton(label: 'Create a rule', icon: Icons.add_rounded, variant: AppButtonVariant.primary, onPressed: () => _editRule(null)),
+        action: AppButton(label: 'Create a rule', icon: AppIcons.add, variant: AppButtonVariant.primary, onPressed: () => _editRule(null)),
       );
     }
     return SingleChildScrollView(
@@ -743,7 +744,7 @@ class _AddFeedDialogState extends State<_AddFeedDialog> {
     return AppDialog(
       title: 'Add RSS feed',
       subtitle: widget.parentPath.isEmpty ? 'The feed will be added at the top level of the RSS reader.' : 'The feed will be added inside “${widget.parentPath}”.',
-      icon: Icons.add_link_rounded,
+      icon: AppIcons.addLink,
       width: 540,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
@@ -753,9 +754,9 @@ class _AddFeedDialogState extends State<_AddFeedDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(controller: _url, autofocus: true, decoration: const InputDecoration(labelText: 'Feed URL', hintText: 'https://example.com/feed.xml', prefixIcon: Icon(Icons.link_rounded, size: 17)), onSubmitted: (_) => _submit()),
+          TextField(controller: _url, autofocus: true, decoration: const InputDecoration(labelText: 'Feed URL', hintText: 'https://example.com/feed.xml', prefixIcon: Icon(AppIcons.link, size: 17)), onSubmitted: (_) => _submit()),
           const SizedBox(height: 12),
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Display name (optional)', hintText: 'Defaults to the site hostname', prefixIcon: Icon(Icons.label_outline_rounded, size: 17)), onSubmitted: (_) => _submit()),
+          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Display name (optional)', hintText: 'Defaults to the site hostname', prefixIcon: Icon(AppIcons.labelOutline, size: 17)), onSubmitted: (_) => _submit()),
           const SizedBox(height: 10),
           Text('Feeds with torrent enclosures can be sent to qBittorrent directly from the article list.', style: TextStyle(fontSize: 11.5, color: palette.muted)),
           if (_error != null) ...[const SizedBox(height: 10), InlineError(message: _error!)],
@@ -830,7 +831,7 @@ class _TreeRowState extends State<_TreeRow> {
                     ? AppInkWell(
                         onTap: widget.onToggle,
                         borderRadius: BorderRadius.circular(4),
-                        child: Icon(widget.expanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 16, color: fg),
+                        child: Icon(widget.expanded ? AppIcons.expandMore : AppIcons.chevronRight, size: 16, color: fg),
                       )
                     : const SizedBox.shrink(),
               ),
@@ -838,7 +839,7 @@ class _TreeRowState extends State<_TreeRow> {
               const SizedBox(width: 5),
               Expanded(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: widget.selected || widget.count > 0 ? FontWeight.w600 : FontWeight.w500, color: widget.selected ? colors.primary : colors.onSurface.withValues(alpha: 0.92)))),
               if (widget.loading) const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.5)),
-              if (widget.error) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.error_outline_rounded, size: 13, color: palette.danger)),
+              if (widget.error) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(AppIcons.errorOutline, size: 13, color: palette.danger)),
               if (widget.count > 0) ...[
                 const SizedBox(width: 5),
                 Container(
@@ -903,7 +904,7 @@ class _ArticleRowState extends State<_ArticleRow> {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      Icon(Icons.rss_feed_rounded, size: 11, color: palette.muted),
+                      Icon(AppIcons.rssFeed, size: 11, color: palette.muted),
                       const SizedBox(width: 4),
                       Flexible(child: Text(widget.feedName, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: palette.muted))),
                       if (widget.date != null) ...[const SizedBox(width: 8), Text(_formatArticleDate(widget.date), style: TextStyle(fontSize: 11, color: palette.muted))],
@@ -913,9 +914,9 @@ class _ArticleRowState extends State<_ArticleRow> {
               ),
             ),
             const SizedBox(width: 8),
-            if (widget.hasTorrent) Padding(padding: const EdgeInsets.only(top: 2), child: AppButton(label: 'Add to qBittorrent', icon: Icons.download_rounded, dense: true, variant: AppButtonVariant.subtle, onPressed: widget.onAdd)),
-            if (widget.hasLink) AppIconButton(compact: true, icon: Icons.open_in_new_rounded, tooltip: 'Open article link', onPressed: widget.onOpen),
-            AppIconButton(compact: true, icon: widget.isRead ? Icons.drafts_outlined : Icons.mark_email_read_outlined, tooltip: widget.isRead ? 'Already read' : 'Mark as read', onPressed: widget.onMarkRead),
+            if (widget.hasTorrent) Padding(padding: const EdgeInsets.only(top: 2), child: AppButton(label: 'Add to qBittorrent', icon: AppIcons.download, dense: true, variant: AppButtonVariant.subtle, onPressed: widget.onAdd)),
+            if (widget.hasLink) AppIconButton(compact: true, icon: AppIcons.openInNew, tooltip: 'Open article link', onPressed: widget.onOpen),
+            AppIconButton(compact: true, icon: widget.isRead ? AppIcons.drafts : AppIcons.markEmailRead, tooltip: widget.isRead ? 'Already read' : 'Mark as read', onPressed: widget.onMarkRead),
           ],
         ),
       ),
@@ -977,7 +978,7 @@ class _RuleCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(width: 34, height: 34, decoration: BoxDecoration(color: (enabled ? palette.success : palette.muted).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)), child: Icon(enabled ? Icons.auto_awesome_motion_rounded : Icons.pause_circle_outline_rounded, size: 18, color: enabled ? palette.success : palette.muted)),
+          Container(width: 34, height: 34, decoration: BoxDecoration(color: (enabled ? palette.success : palette.muted).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)), child: Icon(enabled ? AppIcons.autoAwesomeMotion : AppIcons.pauseCircleOutline, size: 18, color: enabled ? palette.success : palette.muted)),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -1009,9 +1010,9 @@ class _RuleCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          AppButton(label: 'Edit', icon: Icons.edit_outlined, dense: true, variant: AppButtonVariant.secondary, onPressed: onEdit),
+          AppButton(label: 'Edit', icon: AppIcons.edit, dense: true, variant: AppButtonVariant.secondary, onPressed: onEdit),
           Builder(builder: (context) {
-            return AppIconButton(icon: Icons.more_horiz_rounded, tooltip: 'More rule actions', onPressed: () {
+            return AppIconButton(icon: AppIcons.moreHoriz, tooltip: 'More rule actions', onPressed: () {
                 final box2 = context.findRenderObject() as RenderBox?;
                 if (box2 != null) onMenu(box2.localToGlobal(Offset(box2.size.width - 20, box2.size.height)));
               });
@@ -1123,7 +1124,7 @@ class _RuleEditorDialogState extends ConsumerState<_RuleEditorDialog> {
     return AppDialog(
       title: widget.existingName == null ? 'New auto-download rule' : 'Edit rule · ${widget.existingName}',
       subtitle: 'Matching articles from the selected feeds are added to qBittorrent automatically.',
-      icon: Icons.auto_awesome_motion_outlined,
+      icon: AppIcons.autoAwesomeMotion,
       width: 680,
       actions: [
         AppButton(label: 'Cancel', onPressed: _saving ? null : () => Navigator.of(context).pop()),
@@ -1133,13 +1134,13 @@ class _RuleEditorDialogState extends ConsumerState<_RuleEditorDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(controller: _name, enabled: widget.existingName == null, autofocus: widget.existingName == null, decoration: const InputDecoration(labelText: 'Rule name', hintText: 'Ubuntu ISOs', prefixIcon: Icon(Icons.label_outline_rounded, size: 17), helperText: 'Use the menu on the rule to rename it later.')),
+          TextField(controller: _name, enabled: widget.existingName == null, autofocus: widget.existingName == null, decoration: const InputDecoration(labelText: 'Rule name', hintText: 'Ubuntu ISOs', prefixIcon: Icon(AppIcons.labelOutline, size: 17), helperText: 'Use the menu on the rule to rename it later.')),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: TextField(controller: _must, decoration: const InputDecoration(labelText: 'Must contain', hintText: 'ubuntu', prefixIcon: Icon(Icons.add_circle_outline_rounded, size: 17)))),
+              Expanded(child: TextField(controller: _must, decoration: const InputDecoration(labelText: 'Must contain', hintText: 'ubuntu', prefixIcon: Icon(AppIcons.addCircleOutline, size: 17)))),
               const SizedBox(width: 12),
-              Expanded(child: TextField(controller: _mustNot, decoration: const InputDecoration(labelText: 'Must not contain', hintText: 'server', prefixIcon: Icon(Icons.remove_circle_outline_rounded, size: 17)))),
+              Expanded(child: TextField(controller: _mustNot, decoration: const InputDecoration(labelText: 'Must not contain', hintText: 'server', prefixIcon: Icon(AppIcons.removeCircleOutline, size: 17)))),
             ],
           ),
           const SizedBox(height: 8),
@@ -1173,7 +1174,7 @@ class _RuleEditorDialogState extends ConsumerState<_RuleEditorDialog> {
                   children: [
                     Expanded(child: TextField(controller: _savePath, style: const TextStyle(fontFamily: 'Menlo', fontSize: 12), decoration: const InputDecoration(labelText: 'Save path (optional)', hintText: 'Default save path'))),
                     const SizedBox(width: 6),
-                    Padding(padding: const EdgeInsets.only(top: 2), child: AppIconButton(icon: Icons.folder_open_rounded, tooltip: 'Browse server folders', onPressed: _browse)),
+                    Padding(padding: const EdgeInsets.only(top: 2), child: AppIconButton(icon: AppIcons.folderOpen, tooltip: 'Browse server folders', onPressed: _browse)),
                   ],
                 ),
               ),

@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import '../transfers/remote_directory_dialog.dart';
+import '../../widgets/app_icons.dart';
 
 Future<void> showCreatorDialog(BuildContext context) {
   return showDialog<void>(context: context, builder: (_) => const _CreatorDialog());
@@ -157,11 +158,11 @@ class _CreatorDialogState extends ConsumerState<_CreatorDialog> {
     return AppDialog(
       title: 'Torrent Creator',
       subtitle: 'Create a .torrent from files already on the qBittorrent server, then save the result to this Mac.',
-      icon: Icons.add_box_outlined,
+      icon: AppIcons.addBox,
       width: 820,
       actions: [
         AppButton(label: 'Close', onPressed: () => Navigator.of(context).pop()),
-        AppButton(label: 'Create torrent', icon: Icons.play_arrow_rounded, variant: AppButtonVariant.primary, busy: _busy, onPressed: _create),
+        AppButton(label: 'Create torrent', icon: AppIcons.playArrow, variant: AppButtonVariant.primary, busy: _busy, onPressed: _create),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,11 +175,11 @@ class _CreatorDialogState extends ConsumerState<_CreatorDialog> {
                 child: TextField(
                   controller: _sourcePath,
                   style: const TextStyle(fontFamily: 'Menlo', fontSize: 12.5),
-                  decoration: const InputDecoration(labelText: 'Source file or folder on server', hintText: '/downloads/ubuntu.iso', prefixIcon: Icon(Icons.folder_outlined, size: 17), helperText: 'The source must be readable by the qBittorrent process.'),
+                  decoration: const InputDecoration(labelText: 'Source file or folder on server', hintText: '/downloads/ubuntu.iso', prefixIcon: Icon(AppIcons.folder, size: 17), helperText: 'The source must be readable by the qBittorrent process.'),
                 ),
               ),
               const SizedBox(width: 8),
-              AppButton(label: 'Browse…', icon: Icons.folder_open_rounded, onPressed: _busy ? null : _browse),
+              AppButton(label: 'Browse…', icon: AppIcons.folderOpen, onPressed: _busy ? null : _browse),
             ],
           ),
           const SizedBox(height: 14),
@@ -276,7 +277,7 @@ class _CreatorDialogState extends ConsumerState<_CreatorDialog> {
               const SizedBox(width: 8),
               if (_tasks.isNotEmpty) Pill('${_tasks.length}', dense: true),
               const Spacer(),
-              AppIconButton(compact: true, icon: Icons.refresh_rounded, tooltip: 'Refresh tasks', onPressed: _refreshTasks),
+              AppIconButton(compact: true, icon: AppIcons.refresh, tooltip: 'Refresh tasks', onPressed: _refreshTasks),
             ],
           ),
           const SizedBox(height: 8),
@@ -287,7 +288,7 @@ class _CreatorDialogState extends ConsumerState<_CreatorDialog> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.hourglass_empty_rounded, size: 16, color: palette.muted),
+                  Icon(AppIcons.hourglassEmpty, size: 16, color: palette.muted),
                   const SizedBox(width: 8),
                   Flexible(child: Text('No creation tasks. Finished tasks can be saved as .torrent files.', style: TextStyle(fontSize: 12.5, color: palette.muted))),
                 ],
@@ -330,7 +331,7 @@ class _TaskRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(width: 32, height: 32, decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)), child: Icon(status == 'Failed' ? Icons.error_outline_rounded : Icons.description_outlined, size: 17, color: color)),
+          Container(width: 32, height: 32, decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)), child: Icon(status == 'Failed' ? AppIcons.errorOutline : AppIcons.description, size: 17, color: color)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -359,8 +360,8 @@ class _TaskRow extends StatelessWidget {
               ],
             ),
           ),
-          if (status == 'Finished') AppButton(label: 'Save .torrent', icon: Icons.save_alt_rounded, dense: true, variant: AppButtonVariant.primary, busy: saving, onPressed: saving ? null : onSave),
-          AppIconButton(compact: true, icon: Icons.close_rounded, tooltip: 'Remove task', color: palette.danger, onPressed: onDelete),
+          if (status == 'Finished') AppButton(label: 'Save .torrent', icon: AppIcons.saveAlt, dense: true, variant: AppButtonVariant.primary, busy: saving, onPressed: saving ? null : onSave),
+          AppIconButton(compact: true, icon: AppIcons.close, tooltip: 'Remove task', color: palette.danger, onPressed: onDelete),
         ],
       ),
     );

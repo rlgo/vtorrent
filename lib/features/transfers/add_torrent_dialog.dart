@@ -14,6 +14,7 @@ import '../../data/qbt_client.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import 'remote_directory_dialog.dart';
+import '../../widgets/app_icons.dart';
 
 class PickedTorrentFile {
   PickedTorrentFile(this.name, this.bytes);
@@ -183,11 +184,11 @@ class _AddTorrentDialogState extends ConsumerState<_AddTorrentDialog> {
     return AppDialog(
       title: 'Add torrents',
       subtitle: 'Paste magnet or HTTP(S) links, or add .torrent files. qBittorrent downloads from its own network connection.',
-      icon: Icons.add_circle_outline_rounded,
+      icon: AppIcons.addCircleOutline,
       width: 720,
       actions: [
         AppButton(label: 'Cancel', onPressed: _busy ? null : () => Navigator.of(context).pop()),
-        AppButton(label: 'Add to qBittorrent', icon: Icons.download_rounded, variant: AppButtonVariant.primary, busy: _busy, onPressed: _submit),
+        AppButton(label: 'Add to qBittorrent', icon: AppIcons.download, variant: AppButtonVariant.primary, busy: _busy, onPressed: _submit),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -208,7 +209,7 @@ class _AddTorrentDialogState extends ConsumerState<_AddTorrentDialog> {
           Row(
             children: [
               Expanded(child: Text('Torrent files', style: context.texts.titleSmall?.copyWith(fontSize: 13))),
-              AppButton(label: 'Choose files…', icon: Icons.attach_file_rounded, dense: true, onPressed: _busy ? null : _pickFiles),
+              AppButton(label: 'Choose files…', icon: AppIcons.attachFile, dense: true, onPressed: _busy ? null : _pickFiles),
             ],
           ),
           const SizedBox(height: 8),
@@ -230,7 +231,7 @@ class _AddTorrentDialogState extends ConsumerState<_AddTorrentDialog> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.file_download_outlined, size: 17, color: palette.muted),
+                          Icon(AppIcons.fileDownload, size: 17, color: palette.muted),
                           const SizedBox(width: 8),
                           Text('Drop .torrent files here, or use “Choose files…”', style: TextStyle(fontSize: 12.5, color: palette.muted)),
                         ],
@@ -243,12 +244,12 @@ class _AddTorrentDialogState extends ConsumerState<_AddTorrentDialog> {
                             padding: const EdgeInsets.symmetric(vertical: 3),
                             child: Row(
                               children: [
-                                Icon(Icons.description_outlined, size: 16, color: context.colors.primary),
+                                Icon(AppIcons.description, size: 16, color: context.colors.primary),
                                 const SizedBox(width: 8),
                                 Expanded(child: Text(_files[i].name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
                                 Text(Fmt.bytes(_files[i].bytes.length), style: TextStyle(fontSize: 11.5, color: palette.muted)),
                                 const SizedBox(width: 4),
-                                AppIconButton(compact: true, icon: Icons.close_rounded, tooltip: 'Remove file', onPressed: _busy ? null : () => setState(() => _files.removeAt(i))),
+                                AppIconButton(compact: true, icon: AppIcons.close, tooltip: 'Remove file', onPressed: _busy ? null : () => setState(() => _files.removeAt(i))),
                               ],
                             ),
                           ),
@@ -267,11 +268,11 @@ class _AddTorrentDialogState extends ConsumerState<_AddTorrentDialog> {
                 child: TextField(
                   controller: _savePath,
                   style: const TextStyle(fontFamily: 'Menlo', fontSize: 12.5),
-                  decoration: const InputDecoration(labelText: 'Save path (optional)', hintText: 'Server default', prefixIcon: Icon(Icons.folder_outlined, size: 17)),
+                  decoration: const InputDecoration(labelText: 'Save path (optional)', hintText: 'Server default', prefixIcon: Icon(AppIcons.folder, size: 17)),
                 ),
               ),
               const SizedBox(width: 8),
-              AppButton(label: 'Browse…', icon: Icons.folder_open_rounded, onPressed: _busy ? null : _pickSavePath),
+              AppButton(label: 'Browse…', icon: AppIcons.folderOpen, onPressed: _busy ? null : _pickSavePath),
             ],
           ),
           const SizedBox(height: 12),
@@ -290,7 +291,7 @@ class _AddTorrentDialogState extends ConsumerState<_AddTorrentDialog> {
               Expanded(
                 child: TextField(
                   controller: _tags,
-                  decoration: const InputDecoration(labelText: 'Tags (optional)', hintText: 'Comma-separated', prefixIcon: Icon(Icons.sell_outlined, size: 17)),
+                  decoration: const InputDecoration(labelText: 'Tags (optional)', hintText: 'Comma-separated', prefixIcon: Icon(AppIcons.sell, size: 17)),
                 ),
               ),
             ],

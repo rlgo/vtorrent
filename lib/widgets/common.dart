@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme.dart';
+import 'app_icons.dart';
 
 enum AppButtonVariant { primary, secondary, ghost, danger, subtle }
 
@@ -204,7 +205,7 @@ class ToolbarButton extends StatelessWidget {
           splashColor: press,
           highlightColor: press,
           focusColor: focus,
-          child: Center(child: Icon(icon ?? Icons.circle_outlined, size: 17, color: foreground)),
+          child: Center(child: Icon(icon ?? AppIcons.circleOutlined, size: 17, color: foreground)),
         ),
       ),
     );
@@ -570,7 +571,7 @@ class AppDialog extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   if (headerTrailing != null) headerTrailing!,
-                  AppIconButton(icon: Icons.close, tooltip: 'Close', onPressed: () => Navigator.of(context).maybePop()),
+                  AppIconButton(icon: AppIcons.close, tooltip: 'Close', onPressed: () => Navigator.of(context).maybePop()),
                 ],
               ),
             ),
@@ -621,7 +622,7 @@ class _ConfirmDialogState extends State<ConfirmDialog> {
     final needsCheck = widget.checkboxLabel != null;
     return AppDialog(
       title: widget.title,
-      icon: widget.icon ?? (widget.destructive ? Icons.warning_amber_rounded : Icons.help_outline_rounded),
+      icon: widget.icon ?? (widget.destructive ? AppIcons.warningAmber : AppIcons.helpOutline),
       width: 460,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop(false)),
@@ -773,7 +774,7 @@ void showAppSnack(BuildContext context, String message, {bool error = false}) {
       duration: Duration(seconds: error ? 6 : 3),
       content: Row(
         children: [
-          Icon(error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded, color: error ? const Color(0xFFFF8A8A) : const Color(0xFF6FE7C0), size: 18),
+          Icon(error ? AppIcons.errorOutline : AppIcons.checkCircleOutline, color: error ? const Color(0xFFFF8A8A) : const Color(0xFF6FE7C0), size: 18),
           const SizedBox(width: 10),
           Expanded(child: Text(message)),
         ],
@@ -853,7 +854,7 @@ class InlineError extends StatelessWidget {
       decoration: BoxDecoration(color: palette.danger.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(8), border: Border.all(color: palette.danger.withValues(alpha: 0.28))),
       child: Row(
         children: [
-          Icon(Icons.error_outline_rounded, size: 16, color: palette.danger),
+          Icon(AppIcons.errorOutline, size: 16, color: palette.danger),
           const SizedBox(width: 8),
           Expanded(child: Text(message, style: TextStyle(fontSize: 12.5, color: context.colors.onSurface, height: 1.35))),
           if (onRetry != null) TextButton(onPressed: onRetry, child: Text(retryLabel)),
@@ -922,7 +923,7 @@ class AppSelect<T> extends StatelessWidget {
         isExpanded: isExpanded,
         isDense: true,
         hint: hint == null ? null : Text(hint!, style: TextStyle(fontSize: 13, color: palette.muted)),
-        icon: Icon(Icons.expand_more_rounded, size: 18, color: palette.muted),
+        icon: Icon(AppIcons.expandMore, size: 18, color: palette.muted),
         style: TextStyle(fontSize: 13, color: context.colors.onSurface, fontWeight: FontWeight.w500),
         dropdownColor: palette.panel,
         borderRadius: BorderRadius.circular(10),

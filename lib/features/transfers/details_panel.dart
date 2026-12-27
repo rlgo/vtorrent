@@ -14,6 +14,7 @@ import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/data_table.dart';
 import 'torrent_table.dart';
+import '../../widgets/app_icons.dart';
 
 class TorrentDetailsPanel extends ConsumerStatefulWidget {
   const TorrentDetailsPanel({super.key, required this.torrent, required this.onClose, required this.onExport});
@@ -256,7 +257,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    AppIconButton(icon: t.isStopped ? Icons.play_arrow_rounded : Icons.stop_rounded, tooltip: t.isStopped ? 'Start torrent' : 'Stop torrent', onPressed: _busy
+                    AppIconButton(icon: t.isStopped ? AppIcons.playArrow : AppIcons.stop, tooltip: t.isStopped ? 'Start torrent' : 'Stop torrent', onPressed: _busy
                           ? null
                           : () => _run(() async {
                                 final client = _client!;
@@ -267,10 +268,10 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
                                 }
                                 ref.read(sessionProvider.notifier).requestSync();
                               })),
-                    AppIconButton(icon: Icons.link_rounded, tooltip: 'Copy magnet link', onPressed: () => copyToClipboard(context, t.magnetUri, message: 'Magnet link copied')),
-                    AppIconButton(icon: Icons.file_download_outlined, tooltip: 'Export .torrent file', onPressed: () => widget.onExport(t)),
-                    AppIconButton(icon: Icons.refresh_rounded, tooltip: 'Reload details', onPressed: _loading ? null : _loadAll),
-                    AppIconButton(icon: Icons.close_rounded, tooltip: 'Close details', onPressed: widget.onClose),
+                    AppIconButton(icon: AppIcons.link, tooltip: 'Copy magnet link', onPressed: () => copyToClipboard(context, t.magnetUri, message: 'Magnet link copied')),
+                    AppIconButton(icon: AppIcons.fileDownload, tooltip: 'Export .torrent file', onPressed: () => widget.onExport(t)),
+                    AppIconButton(icon: AppIcons.refresh, tooltip: 'Reload details', onPressed: _loading ? null : _loadAll),
+                    AppIconButton(icon: AppIcons.close, tooltip: 'Close details', onPressed: widget.onClose),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -296,9 +297,9 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
                         spacing: 10,
                         runSpacing: 2,
                         children: [
-                          _MiniStat(icon: Icons.south_rounded, color: palette.download, text: Fmt.speed(t.dlspeed)),
-                          _MiniStat(icon: Icons.north_rounded, color: palette.success, text: Fmt.speed(t.upspeed)),
-                          _MiniStat(icon: Icons.people_outline_rounded, color: palette.muted, text: '${t.numSeeds} / ${t.numLeechers}'),
+                          _MiniStat(icon: AppIcons.south, color: palette.download, text: Fmt.speed(t.dlspeed)),
+                          _MiniStat(icon: AppIcons.north, color: palette.success, text: Fmt.speed(t.upspeed)),
+                          _MiniStat(icon: AppIcons.peopleOutline, color: palette.muted, text: '${t.numSeeds} / ${t.numLeechers}'),
                         ],
                       ),
                     ),
@@ -654,13 +655,13 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
       if (!node.isFolder && canDownloadFiles)
         AppContextMenuItem(
           label: 'Download completed file…',
-          icon: Icons.download_rounded,
+          icon: AppIcons.download,
           enabled: isDone,
           onSelected: isDone ? () => _downloadCompletedFile((file?['name'] ?? node.path).toString()) : null,
         ),
       AppContextMenuItem(
         label: node.isFolder ? 'Rename folder…' : 'Rename file…',
-        icon: Icons.drive_file_rename_outline_rounded,
+        icon: AppIcons.driveFileRenameOutline,
         onSelected: () => node.isFolder ? _renameFolder(node.path) : _renameFile((file?['name'] ?? node.path).toString()),
       ),
     ];
@@ -684,8 +685,8 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
           final allActive = priorities.isNotEmpty && priorities.every((p) => p != 0);
           final allZero = priorities.isNotEmpty && priorities.every((p) => p == 0);
           final icon = allActive
-              ? Icons.check_box_rounded
-              : (allZero ? Icons.check_box_outline_blank_rounded : Icons.indeterminate_check_box_rounded);
+              ? AppIcons.checkBox
+              : (allZero ? AppIcons.checkBoxOutlineBlank : AppIcons.indeterminateCheckBox);
           final color = allActive || (!allActive && !allZero) ? colors.primary : palette.muted;
           return Center(
             child: Tooltip(
@@ -729,13 +730,13 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
                       child: SizedBox(
                         width: 22,
                         height: 22,
-                        child: Icon(expanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 17, color: palette.muted),
+                        child: Icon(expanded ? AppIcons.expandMore : AppIcons.chevronRight, size: 17, color: palette.muted),
                       ),
                     ),
                   )
                 else
                   const SizedBox(width: 22),
-                Icon(node.isFolder ? Icons.folder_outlined : Icons.insert_drive_file_outlined, size: 15, color: palette.muted),
+                Icon(node.isFolder ? AppIcons.folder : AppIcons.insertDriveFile, size: 15, color: palette.muted),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Tooltip(
@@ -835,7 +836,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
     final palette = context.palette;
     final settings = ref.watch(settingsProvider);
     if (_files.isEmpty) {
-      return const EmptyState(icon: Icons.description_outlined, title: 'No file metadata yet', message: 'File contents appear once qBittorrent has downloaded the torrent metadata.');
+      return const EmptyState(icon: AppIcons.description, title: 'No file metadata yet', message: 'File contents appear once qBittorrent has downloaded the torrent metadata.');
     }
     final query = _fileSearchController.text.trim().toLowerCase();
     final rows = <_FileNode>[];
@@ -863,7 +864,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
                   style: const TextStyle(fontSize: 12.5),
                   decoration: InputDecoration(
                     hintText: 'Search files…',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                    prefixIcon: const Icon(AppIcons.search, size: 16),
                     prefixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                     suffixIconConstraints: const BoxConstraints(maxWidth: 28, maxHeight: 26),
                     suffixIcon: _fileSearchController.text.isEmpty
@@ -888,7 +889,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
                                     splashColor: AppOverlays.pressed(context),
                                     highlightColor: AppOverlays.pressed(context),
                                     focusColor: AppOverlays.focus(context),
-                                    child: Icon(Icons.close_rounded, size: 14, color: palette.muted),
+                                    child: Icon(AppIcons.close, size: 14, color: palette.muted),
                                   ),
                                 ),
                               ),
@@ -925,7 +926,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
                 widths: _fileWidths,
                 alternateRows: settings.useAltRowColors,
                 rowHeight: 40,
-                empty: const EmptyState(icon: Icons.search_off_rounded, title: 'No files match your search', message: 'Try a different search term.'),
+                empty: const EmptyState(icon: AppIcons.searchOff, title: 'No files match your search', message: 'Try a different search term.'),
                 onRowTap: (key, {required toggle, required range}) {
                   setState(() {
                     _fileSelection = range
@@ -1144,19 +1145,19 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
     return [
       AppContextMenuItem(
         label: 'Edit tracker…',
-        icon: Icons.edit_outlined,
+        icon: AppIcons.edit,
         enabled: removable.length == 1,
         onSelected: removable.length == 1 ? () => _editTracker(url, tier) : null,
       ),
       AppContextMenuItem(
         label: 'Copy tracker URL',
-        icon: Icons.copy_rounded,
+        icon: AppIcons.copy,
         onSelected: () => copyToClipboard(context, url, message: 'Tracker URL copied'),
       ),
       const AppContextMenuDivider(),
       AppContextMenuItem(
         label: removable.length > 1 ? 'Remove ${removable.length} trackers…' : 'Remove tracker…',
-        icon: Icons.delete_outline_rounded,
+        icon: AppIcons.deleteOutline,
         danger: true,
         enabled: removable.isNotEmpty,
         onSelected: removable.isNotEmpty ? () => _removeTrackers(removable.map(_trackerKey).toList()) : null,
@@ -1164,14 +1165,14 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
       const AppContextMenuDivider(),
       AppContextMenuItem(
         label: 'Add tracker…',
-        icon: Icons.add_rounded,
+        icon: AppIcons.add,
         onSelected: () => _addTrackers(),
       ),
     ];
   }
 
   List<AppContextMenuEntry> _trackerEmptyContextMenu() => [
-        AppContextMenuItem(label: 'Add tracker…', icon: Icons.add_rounded, onSelected: () => _addTrackers()),
+        AppContextMenuItem(label: 'Add tracker…', icon: AppIcons.add, onSelected: () => _addTrackers()),
       ];
 
   List<AppContextMenuEntry> _peerContextMenu(String key) {
@@ -1185,20 +1186,20 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
     return [
       AppContextMenuItem(
         label: 'Add peers…',
-        icon: Icons.group_add_outlined,
+        icon: AppIcons.groupAdd,
         onSelected: () => _addPeers(),
       ),
       const AppContextMenuDivider(),
       AppContextMenuItem(
         label: 'Copy address',
-        icon: Icons.copy_rounded,
+        icon: AppIcons.copy,
         enabled: canCopy,
         onSelected: canCopy ? () => copyToClipboard(context, key, message: 'Peer address copied') : null,
       ),
       const AppContextMenuDivider(),
       AppContextMenuItem(
         label: selectedKeys.length > 1 ? 'Ban ${selectedKeys.length} selected peers…' : 'Ban peer…',
-        icon: Icons.block_rounded,
+        icon: AppIcons.block,
         danger: true,
         enabled: selectedKeys.isNotEmpty,
         onSelected: selectedKeys.isNotEmpty ? () => _banPeers(selectedKeys) : null,
@@ -1207,7 +1208,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
   }
 
   List<AppContextMenuEntry> _peerEmptyContextMenu() => [
-        AppContextMenuItem(label: 'Add peers…', icon: Icons.group_add_outlined, onSelected: () => _addPeers()),
+        AppContextMenuItem(label: 'Add peers…', icon: AppIcons.groupAdd, onSelected: () => _addPeers()),
       ];
 
   List<AppTableColumn<Map<String, dynamic>>> _trackerColumns(BuildContext context) {
@@ -1421,7 +1422,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
           onSort: _onTrackerSort,
           widths: _trackerWidths,
           alternateRows: alternateRows,
-          empty: const EmptyState(icon: Icons.cell_tower_rounded, title: 'No trackers reported', message: 'qBittorrent has not reported any trackers for this torrent yet.'),
+          empty: const EmptyState(icon: AppIcons.cellTower, title: 'No trackers reported', message: 'qBittorrent has not reported any trackers for this torrent yet.'),
           onRowTap: (key, {required toggle, required range}) {
             setState(() {
               _trackerSelection = range
@@ -1501,11 +1502,11 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
       };
 
   IconData _trackerIcon(int status) => switch (status) {
-        2 => Icons.check_circle_rounded,
-        3 => Icons.sync_rounded,
-        4 || 5 || 6 => Icons.error_rounded,
-        0 => Icons.pause_circle_outline_rounded,
-        _ => Icons.schedule_rounded,
+        2 => AppIcons.checkCircle,
+        3 => AppIcons.sync,
+        4 || 5 || 6 => AppIcons.error,
+        0 => AppIcons.pauseCircleOutline,
+        _ => AppIcons.schedule,
       };
 
   Color _trackerColor(int status, AppPalette palette) => switch (status) {
@@ -1791,7 +1792,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
       onSort: _onPeerSort,
       widths: _peerWidths,
       alternateRows: alternateRows,
-      empty: const EmptyState(icon: Icons.people_outline_rounded, title: 'No connected peers', message: 'Peers appear here while this torrent is exchanging data. The list refreshes every 2 seconds.'),
+      empty: const EmptyState(icon: AppIcons.peopleOutline, title: 'No connected peers', message: 'Peers appear here while this torrent is exchanging data. The list refreshes every 2 seconds.'),
       onRowTap: (key, {required toggle, required range}) {
         setState(() {
           _peerSelection = range
@@ -1872,19 +1873,19 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
     return [
       AppContextMenuItem(
         label: 'Copy URL',
-        icon: Icons.copy_rounded,
+        icon: AppIcons.copy,
         onSelected: () => copyToClipboard(context, url, message: 'Web seed URL copied'),
       ),
       const AppContextMenuDivider(),
       AppContextMenuItem(
         label: 'Add web seed…',
-        icon: Icons.add_rounded,
+        icon: AppIcons.add,
         onSelected: () => _addWebSeeds(),
       ),
       const AppContextMenuDivider(),
       AppContextMenuItem(
         label: 'Remove web seed',
-        icon: Icons.delete_outline_rounded,
+        icon: AppIcons.deleteOutline,
         danger: true,
         onSelected: () => _removeWebSeed(url),
       ),
@@ -1892,7 +1893,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
   }
 
   List<AppContextMenuEntry> _webSeedEmptyContextMenu() => [
-        AppContextMenuItem(label: 'Add web seed…', icon: Icons.add_rounded, onSelected: () => _addWebSeeds()),
+        AppContextMenuItem(label: 'Add web seed…', icon: AppIcons.add, onSelected: () => _addWebSeeds()),
       ];
 
   Widget _webSeedsTab(BuildContext context, Torrent t) {
@@ -1910,7 +1911,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
           final palette = context.palette;
           return Row(
             children: [
-              Icon(Icons.cloud_outlined, size: 15, color: palette.muted),
+              Icon(AppIcons.cloud, size: 15, color: palette.muted),
               const SizedBox(width: 8),
               Expanded(
                 child: Tooltip(
@@ -1943,7 +1944,7 @@ class _TorrentDetailsPanelState extends ConsumerState<TorrentDetailsPanel> {
       onSort: (_) {},
       rowHeight: 36,
       alternateRows: settings.useAltRowColors,
-      empty: const EmptyState(icon: Icons.cloud_download_outlined, title: 'No web seeds', message: 'HTTP(S) sources that mirror this torrent’s data can be added here.'),
+      empty: const EmptyState(icon: AppIcons.cloudDownload, title: 'No web seeds', message: 'HTTP(S) sources that mirror this torrent’s data can be added here.'),
       onRowTap: (key, {required toggle, required range}) {
         setState(() {
           _webSeedSelection = range
@@ -2097,7 +2098,7 @@ class _DetailRow extends StatelessWidget {
               children: [
                 Flexible(child: Text(value, style: style)),
                 const SizedBox(width: 4),
-                Icon(Icons.copy_rounded, size: 12, color: palette.muted),
+                Icon(AppIcons.copy, size: 12, color: palette.muted),
               ],
             ),
           ),

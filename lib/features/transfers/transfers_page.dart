@@ -16,6 +16,7 @@ import 'details_panel.dart';
 import 'torrent_action_dialogs.dart';
 import 'transfers_actions.dart';
 import 'torrent_table.dart';
+import '../../widgets/app_icons.dart';
 
 typedef _ActionDef = ({String value, IconData icon, String label, bool enabled, bool danger, String? shortcut});
 
@@ -394,43 +395,43 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     final caps = session.capabilities;
     return [
       if (showOpen) ...[
-        (value: 'details', icon: Icons.info_outline_rounded, label: 'Details', enabled: hasSelection, danger: false, shortcut: 'Double-click'),
+        (value: 'details', icon: AppIcons.infoOutline, label: 'Details', enabled: hasSelection, danger: false, shortcut: 'Double-click'),
         null,
       ],
-      (value: 'start', icon: Icons.play_arrow_rounded, label: 'Start', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'stop', icon: Icons.stop_rounded, label: 'Stop', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'force', icon: Icons.bolt_rounded, label: hasSelection && first.forceStart ? 'Disable force start' : 'Force start', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'start', icon: AppIcons.playArrow, label: 'Start', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'stop', icon: AppIcons.stop, label: 'Stop', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'force', icon: AppIcons.bolt, label: hasSelection && first.forceStart ? 'Disable force start' : 'Force start', enabled: hasSelection, danger: false, shortcut: null),
       null,
-      (value: 'location', icon: Icons.drive_file_move_outline, label: 'Set location…', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'rename', icon: Icons.drive_file_rename_outline_rounded, label: 'Rename…', enabled: single, danger: false, shortcut: null),
-      (value: 'category', icon: Icons.folder_outlined, label: 'Category…', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'tags', icon: Icons.sell_outlined, label: 'Tags…', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'limits', icon: Icons.speed_rounded, label: 'Speed limits…', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'shareLimits', icon: Icons.timelapse_rounded, label: 'Share limits…', enabled: hasSelection, danger: false, shortcut: null),
-      if (caps?.supportsComment ?? false) (value: 'comment', icon: Icons.comment_outlined, label: 'Set comment…', enabled: single, danger: false, shortcut: null),
+      (value: 'location', icon: AppIcons.driveFileMove, label: 'Set location…', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'rename', icon: AppIcons.driveFileRenameOutline, label: 'Rename…', enabled: single, danger: false, shortcut: null),
+      (value: 'category', icon: AppIcons.folder, label: 'Category…', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'tags', icon: AppIcons.sell, label: 'Tags…', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'limits', icon: AppIcons.speed, label: 'Speed limits…', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'shareLimits', icon: AppIcons.timelapse, label: 'Share limits…', enabled: hasSelection, danger: false, shortcut: null),
+      if (caps?.supportsComment ?? false) (value: 'comment', icon: AppIcons.comment, label: 'Set comment…', enabled: single, danger: false, shortcut: null),
       null,
-      (value: 'prioTop', icon: Icons.vertical_align_top_rounded, label: 'Move to top', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'prioUp', icon: Icons.arrow_upward_rounded, label: 'Increase priority', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'prioDown', icon: Icons.arrow_downward_rounded, label: 'Decrease priority', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'prioBottom', icon: Icons.vertical_align_bottom_rounded, label: 'Move to bottom', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'prioTop', icon: AppIcons.verticalAlignTop, label: 'Move to top', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'prioUp', icon: AppIcons.arrowUpward, label: 'Increase priority', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'prioDown', icon: AppIcons.arrowDownward, label: 'Decrease priority', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'prioBottom', icon: AppIcons.verticalAlignBottom, label: 'Move to bottom', enabled: hasSelection, danger: false, shortcut: null),
       null,
-      (value: 'autoTmm', icon: Icons.auto_awesome_motion_outlined, label: hasSelection && first.autoTmm ? 'Disable automatic management' : 'Enable automatic management', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'seq', icon: Icons.format_list_numbered_rounded, label: hasSelection && first.seqDl ? 'Disable sequential download' : 'Enable sequential download', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'flp', icon: Icons.first_page_rounded, label: hasSelection && first.firstLastPiecePrio ? 'Disable first/last piece priority' : 'Enable first/last piece priority', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'super', icon: Icons.rocket_launch_outlined, label: hasSelection && first.superSeeding ? 'Disable super seeding' : 'Enable super seeding', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'autoTmm', icon: AppIcons.autoAwesomeMotion, label: hasSelection && first.autoTmm ? 'Disable automatic management' : 'Enable automatic management', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'seq', icon: AppIcons.formatListNumbered, label: hasSelection && first.seqDl ? 'Disable sequential download' : 'Enable sequential download', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'flp', icon: AppIcons.firstPage, label: hasSelection && first.firstLastPiecePrio ? 'Disable first/last piece priority' : 'Enable first/last piece priority', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'super', icon: AppIcons.rocketLaunch, label: hasSelection && first.superSeeding ? 'Disable super seeding' : 'Enable super seeding', enabled: hasSelection, danger: false, shortcut: null),
       null,
-      (value: 'recheck', icon: Icons.fact_check_outlined, label: 'Force recheck', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'reannounce', icon: Icons.cell_tower_rounded, label: 'Force reannounce', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'recheck', icon: AppIcons.factCheck, label: 'Force recheck', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'reannounce', icon: AppIcons.cellTower, label: 'Force reannounce', enabled: hasSelection, danger: false, shortcut: null),
       null,
-      (value: 'copyMagnet', icon: Icons.link_rounded, label: 'Copy magnet link${torrents.length > 1 ? 's' : ''}', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'copyName', icon: Icons.copy_rounded, label: 'Copy name', enabled: hasSelection, danger: false, shortcut: null),
-      (value: 'copyPath', icon: Icons.folder_copy_outlined, label: 'Copy save path', enabled: single, danger: false, shortcut: null),
-      (value: 'export', icon: Icons.file_download_outlined, label: 'Export .torrent…', enabled: single, danger: false, shortcut: null),
+      (value: 'copyMagnet', icon: AppIcons.link, label: 'Copy magnet link${torrents.length > 1 ? 's' : ''}', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'copyName', icon: AppIcons.copy, label: 'Copy name', enabled: hasSelection, danger: false, shortcut: null),
+      (value: 'copyPath', icon: AppIcons.folderCopy, label: 'Copy save path', enabled: single, danger: false, shortcut: null),
+      (value: 'export', icon: AppIcons.fileDownload, label: 'Export .torrent…', enabled: single, danger: false, shortcut: null),
       null,
-      (value: 'manageCategories', icon: Icons.folder_special_outlined, label: 'Manage categories…', enabled: true, danger: false, shortcut: null),
-      (value: 'manageTags', icon: Icons.sell_outlined, label: 'Manage tags…', enabled: true, danger: false, shortcut: null),
+      (value: 'manageCategories', icon: AppIcons.folderCog, label: 'Manage categories…', enabled: true, danger: false, shortcut: null),
+      (value: 'manageTags', icon: AppIcons.tagCog, label: 'Manage tags…', enabled: true, danger: false, shortcut: null),
       null,
-      (value: 'delete', icon: Icons.delete_outline_rounded, label: 'Remove…', enabled: hasSelection, danger: true, shortcut: null),
+      (value: 'delete', icon: AppIcons.deleteOutline, label: 'Remove…', enabled: hasSelection, danger: true, shortcut: null),
     ];
   }
 
@@ -665,7 +666,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.file_download_outlined, size: 42, color: context.colors.primary),
+                        Icon(AppIcons.fileDownload, size: 42, color: context.colors.primary),
                         const SizedBox(height: 10),
                         Text('Drop .torrent files to add them', style: context.texts.titleMedium?.copyWith(fontSize: 17)),
                         const SizedBox(height: 4),
@@ -699,16 +700,16 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
     final activeTag = ui.tag;
     final activeTracker = ui.tracker;
     final statuses = <({String key, String label, IconData icon})>[
-      (key: 'all', label: 'All', icon: Icons.layers_outlined),
-      (key: 'downloading', label: 'Downloading', icon: Icons.south_rounded),
-      (key: 'seeding', label: 'Seeding', icon: Icons.north_rounded),
-      (key: 'completed', label: 'Completed', icon: Icons.check_circle_outline_rounded),
-      (key: 'stopped', label: 'Stopped', icon: Icons.pause_circle_outline_rounded),
-      (key: 'active', label: 'Active', icon: Icons.bolt_rounded),
-      (key: 'inactive', label: 'Inactive', icon: Icons.hourglass_empty_rounded),
-      (key: 'running', label: 'Running', icon: Icons.play_circle_outline_rounded),
-      (key: 'stalled', label: 'Stalled', icon: Icons.hourglass_bottom_rounded),
-      (key: 'errored', label: 'Errored', icon: Icons.error_outline_rounded),
+      (key: 'all', label: 'All', icon: AppIcons.layers),
+      (key: 'downloading', label: 'Downloading', icon: AppIcons.south),
+      (key: 'seeding', label: 'Seeding', icon: AppIcons.north),
+      (key: 'completed', label: 'Completed', icon: AppIcons.checkCircleOutline),
+      (key: 'stopped', label: 'Stopped', icon: AppIcons.pauseCircleOutline),
+      (key: 'active', label: 'Active', icon: AppIcons.bolt),
+      (key: 'inactive', label: 'Inactive', icon: AppIcons.hourglassEmpty),
+      (key: 'running', label: 'Running', icon: AppIcons.playCircleOutline),
+      (key: 'stalled', label: 'Stalled', icon: AppIcons.hourglassBottom),
+      (key: 'errored', label: 'Errored', icon: AppIcons.errorOutline),
     ];
     final categoryNames = categoryCounts.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     final visibleCategories = categoryNames.where((c) => !settings.hideZeroFilters || (categoryCounts[c] ?? 0) > 0).toList();
@@ -763,6 +764,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                   activeLabel: category,
                   onAdd: () => showCategoryManagerDialog(context),
                   addTooltip: 'Manage categories',
+                  addIcon: AppIcons.folderCog,
                 ),
                 if (categoriesExpanded) ...[
                   if (visibleCategories.isEmpty)
@@ -771,7 +773,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                     for (final name in visibleCategories)
                       _FilterRow(
                         key: ValueKey('filter-category-$name'),
-                        icon: name.contains('/') ? Icons.subdirectory_arrow_right_rounded : Icons.folder_outlined,
+                        icon: name.contains('/') ? AppIcons.subdirectoryArrowRight : AppIcons.folder,
                         label: name.split('/').last,
                         tooltip: name,
                         count: categoryCounts[name] ?? 0,
@@ -790,6 +792,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                   activeLabel: activeTag,
                   onAdd: () => showTagsManagerDialog(context),
                   addTooltip: 'Manage tags',
+                  addIcon: AppIcons.tagCog,
                 ),
                 if (tagsExpanded) ...[
                   if (visibleTags.isEmpty)
@@ -798,7 +801,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                     for (final tag in visibleTags)
                       _FilterRow(
                         key: ValueKey('filter-tag-$tag'),
-                        icon: Icons.sell_outlined,
+                        icon: AppIcons.sell,
                         label: tag,
                         count: tagCounts[tag] ?? 0,
                         selected: activeTag == tag,
@@ -821,7 +824,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                     for (final tracker in visibleTrackers)
                       _FilterRow(
                         key: ValueKey('filter-tracker-$tracker'),
-                        icon: Icons.public_rounded,
+                        icon: AppIcons.public,
                         label: tracker,
                         tooltip: tracker,
                         count: trackerCounts[tracker] ?? 0,
@@ -863,18 +866,18 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
   Widget _buildTableArea(BuildContext context, List<Torrent> all, List<Torrent> visible, SessionState session, AppSettings settings) {
     if (all.isEmpty) {
       return EmptyState(
-        icon: Icons.cloud_download_outlined,
+        icon: AppIcons.cloudDownload,
         title: 'No torrents yet',
         message: 'Paste a magnet link, add a torrent URL, or drop a .torrent file here. qBittorrent will download it on the server.',
-        action: AppButton(label: 'Add your first torrent', icon: Icons.add_rounded, variant: AppButtonVariant.primary, onPressed: () => openAddTorrentDialog(context, ref)),
+        action: AppButton(label: 'Add your first torrent', icon: AppIcons.add, variant: AppButtonVariant.primary, onPressed: () => openAddTorrentDialog(context, ref)),
       );
     }
     if (visible.isEmpty) {
       return EmptyState(
-        icon: Icons.filter_alt_off_outlined,
+        icon: AppIcons.filterAltOff,
         title: 'No torrents match these filters',
         message: 'Try clearing the search or choosing a different status, category, tag or tracker.',
-        action: AppButton(label: 'Clear filters', icon: Icons.restart_alt_rounded, onPressed: _clearFilters),
+        action: AppButton(label: 'Clear filters', icon: AppIcons.restartAlt, onPressed: _clearFilters),
       );
     }
     final ordered = _orderedSpecs(settings).where((c) => !settings.hiddenColumns.contains(c.id)).toList();
@@ -955,7 +958,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                       key: const ValueKey('footer-synced'),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.sync_rounded, size: 12, color: palette.muted),
+                        Icon(AppIcons.sync, size: 12, color: palette.muted),
                         const SizedBox(width: 4),
                         Text(syncTime, maxLines: 1, style: footerStyle),
                       ],
@@ -969,7 +972,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                     key: const ValueKey('footer-free-disk'),
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.storage_rounded, size: 12, color: palette.muted),
+                      Icon(AppIcons.storage, size: 12, color: palette.muted),
                       const SizedBox(width: 4),
                       Text(Fmt.bytes(server.freeSpaceOnDisk), maxLines: 1, style: footerStyle),
                     ],
@@ -983,7 +986,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
                       key: const ValueKey('footer-external-ip'),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.public_rounded, size: 12, color: palette.muted),
+                        Icon(AppIcons.public, size: 12, color: palette.muted),
                         const SizedBox(width: 4),
                         Text(server.externalIpV4, maxLines: 1, style: footerStyle),
                       ],
@@ -1137,6 +1140,7 @@ class _FilterSectionHeader extends StatefulWidget {
     this.activeLabel,
     this.onAdd,
     this.addTooltip,
+    this.addIcon,
   });
   final String label;
   final bool expanded;
@@ -1146,6 +1150,7 @@ class _FilterSectionHeader extends StatefulWidget {
   final String? activeLabel;
   final VoidCallback? onAdd;
   final String? addTooltip;
+  final IconData? addIcon;
 
   @override
   State<_FilterSectionHeader> createState() => _FilterSectionHeaderState();
@@ -1178,7 +1183,7 @@ class _FilterSectionHeaderState extends State<_FilterSectionHeader> {
               child: Row(
                 children: [
                   Icon(
-                    widget.expanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                    widget.expanded ? AppIcons.expandMore : AppIcons.chevronRight,
                     size: 16,
                     color: palette.muted,
                   ),
@@ -1215,7 +1220,7 @@ class _FilterSectionHeaderState extends State<_FilterSectionHeader> {
                     ),
                   if (widget.onAdd != null) ...[
                     const SizedBox(width: 2),
-                    AppIconButton(compact: true, icon: Icons.tune_rounded, tooltip: widget.addTooltip ?? 'Manage', onPressed: widget.onAdd),
+                    AppIconButton(compact: true, icon: widget.addIcon ?? AppIcons.tune, tooltip: widget.addTooltip ?? 'Manage', onPressed: widget.onAdd),
                   ] else
                     const SizedBox(width: 4),
                 ],

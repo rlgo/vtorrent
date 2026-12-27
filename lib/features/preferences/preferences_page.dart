@@ -11,6 +11,7 @@ import '../../data/local_store.dart';
 import '../settings/app_settings_dialog.dart';
 import '../transfers/remote_directory_dialog.dart';
 import 'preference_schema.dart';
+import '../../widgets/app_icons.dart';
 
 const _dirKeys = {'save_path', 'temp_path', 'alternative_webui_path'};
 
@@ -286,7 +287,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
           decoration: BoxDecoration(color: palette.panel.withValues(alpha: context.isDark ? 0.5 : 0.82), border: Border(bottom: BorderSide(color: palette.border))),
           child: Row(
             children: [
-              if (isAppTab) const VTorrentLogo(key: ValueKey('options-vtorrent-logo'), size: 18) else Icon(Icons.settings_suggest_outlined, size: 18, color: colors.primary),
+              if (isAppTab) const VTorrentLogo(key: ValueKey('options-vtorrent-logo'), size: 18) else Icon(AppIcons.settingsSuggest, size: 18, color: colors.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text.rich(
@@ -306,12 +307,12 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
               ),
               if (isAppTab) ...[
                 if (appDirty > 0) ...[
-                  Pill('$appDirty unsaved change${appDirty == 1 ? '' : 's'}', color: palette.warning, icon: Icons.circle, dense: true),
+                  Pill('$appDirty unsaved change${appDirty == 1 ? '' : 's'}', color: palette.warning, icon: AppIcons.circle, dense: true),
                   const SizedBox(width: 10),
                 ],
                 AppButton(
                   label: 'Reset defaults',
-                  icon: Icons.restart_alt_rounded,
+                  icon: AppIcons.restartAlt,
                   dense: true,
                   variant: AppButtonVariant.ghost,
                   onPressed: _resetAppDraft,
@@ -320,7 +321,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                 const SizedBox(width: 4),
                 AppButton(
                   label: 'Discard',
-                  icon: Icons.undo_rounded,
+                  icon: AppIcons.undo,
                   dense: true,
                   variant: AppButtonVariant.ghost,
                   onPressed: appDirty == 0 ? null : _discardAppDraft,
@@ -329,19 +330,19 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                 const SizedBox(width: 6),
                 AppButton(
                   label: appDirty > 0 ? 'Save $appDirty change${appDirty == 1 ? '' : 's'}' : 'Save settings',
-                  icon: Icons.save_outlined,
+                  icon: AppIcons.save,
                   dense: true,
                   variant: AppButtonVariant.primary,
                   onPressed: appDirty == 0 ? null : _saveAppSettings,
                 ),
               ] else ...[
                 if (dirty > 0) ...[
-                  Pill('$dirty unsaved change${dirty == 1 ? '' : 's'}', color: palette.warning, icon: Icons.circle, dense: true),
+                  Pill('$dirty unsaved change${dirty == 1 ? '' : 's'}', color: palette.warning, icon: AppIcons.circle, dense: true),
                   const SizedBox(width: 10),
                 ],
-                AppButton(label: 'Reload', icon: Icons.refresh_rounded, dense: true, variant: AppButtonVariant.ghost, onPressed: _loading || _saving ? null : _reloadWithConfirm, tooltip: 'Reload values from the server'),
+                AppButton(label: 'Reload', icon: AppIcons.refresh, dense: true, variant: AppButtonVariant.ghost, onPressed: _loading || _saving ? null : _reloadWithConfirm, tooltip: 'Reload values from the server'),
                 const SizedBox(width: 6),
-                AppButton(label: dirty > 0 ? 'Save $dirty change${dirty == 1 ? '' : 's'}' : 'Save changes', icon: Icons.save_outlined, dense: true, variant: AppButtonVariant.primary, busy: _saving, onPressed: _loading || _saving || dirty == 0 ? null : _save),
+                AppButton(label: dirty > 0 ? 'Save $dirty change${dirty == 1 ? '' : 's'}' : 'Save changes', icon: AppIcons.save, dense: true, variant: AppButtonVariant.primary, busy: _saving, onPressed: _loading || _saving || dirty == 0 ? null : _save),
               ],
             ],
           ),
@@ -435,7 +436,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   Panel(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 28),
-                      child: EmptyState(icon: Icons.tune_rounded, title: 'No editable settings here', message: 'This qBittorrent version did not report settings for this tab.'),
+                      child: EmptyState(icon: AppIcons.tune, title: 'No editable settings here', message: 'This qBittorrent version did not report settings for this tab.'),
                     ),
                   )
                 else
@@ -454,11 +455,11 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                 if (tab == 'downloads' && _original.containsKey('mail_notification_smtp')) ...[
                   const SizedBox(height: 14),
                   _InfoNote(
-                    icon: Icons.email_outlined,
+                    icon: AppIcons.email,
                     text: 'Email notifications are sent by qBittorrent using the SMTP settings above. Save changes first, then send a test message to the configured recipient.',
                     action: AppButton(
                       label: 'Send test email',
-                      icon: Icons.send_outlined,
+                      icon: AppIcons.send,
                       dense: true,
                       variant: AppButtonVariant.ghost,
                       busy: _sendingTestEmail,
@@ -469,14 +470,14 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                 if (tab == 'webui') ...[
                   const SizedBox(height: 14),
                   const _InfoNote(
-                    icon: Icons.info_outline_rounded,
+                    icon: AppIcons.infoOutline,
                     text: 'The WebUI password and other secret fields are write-only: the server never sends them back. Leave them blank to keep the current value. Changing the port, HTTPS or address can disconnect this app until qBittorrent is restarted.',
                   ),
                 ],
                 if (tab == 'advanced') ...[
                   const SizedBox(height: 14),
                   _InfoNote(
-                    icon: Icons.warning_amber_rounded,
+                    icon: AppIcons.warningAmber,
                     color: palette.warning,
                     text: 'Advanced settings map directly to qBittorrent and libtorrent options. Changes can affect network performance, memory use or connectivity. Only fields reported by your server are shown.',
                   ),
@@ -484,7 +485,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                 if (tab == 'behavior') ...[
                   const SizedBox(height: 14),
                   _InfoNote(
-                    icon: Icons.tune_rounded,
+                    icon: AppIcons.tune,
                     text: 'WebUI-only preferences such as theme, alternate row colors, double-click action, confirmations and hide-empty filters belong to vTorrent on this machine.',
                     action: AppButton(label: 'Open vTorrent settings', variant: AppButtonVariant.ghost, dense: true, onPressed: () => _selectTab('app')),
                   ),
@@ -503,14 +504,14 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
   }
 
   IconData _tabIcon(String id) => switch (id) {
-        'behavior' => Icons.tune_rounded,
-        'downloads' => Icons.download_rounded,
-        'connection' => Icons.lan_outlined,
-        'speed' => Icons.speed_rounded,
-        'bittorrent' => Icons.hub_outlined,
-        'rss' => Icons.rss_feed_rounded,
-        'webui' => Icons.language_rounded,
-        _ => Icons.settings_outlined,
+        'behavior' => AppIcons.tune,
+        'downloads' => AppIcons.download,
+        'connection' => AppIcons.lan,
+        'speed' => AppIcons.speed,
+        'bittorrent' => AppIcons.hub,
+        'rss' => AppIcons.rssFeed,
+        'webui' => AppIcons.language,
+        _ => AppIcons.settings,
       };
 
   Widget _buildTabs(BuildContext context, List<PrefField> fields, String tab, int appDirty) {
@@ -596,7 +597,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   id: 'app',
                   label: 'vTorrent',
                   subtitle: 'Appearance, confirmations, refresh',
-                  icon: Icons.swap_vert_rounded,
+                  icon: AppIcons.swapVert,
                   iconWidget: const VTorrentLogo(size: 18),
                   dirty: appDirty > 0,
                   onTap: () => _selectTab('app'),
@@ -786,7 +787,7 @@ class _PrefFieldTileState extends State<_PrefFieldTile> {
           suffixIcon: field.kind == PrefKind.secret
               ? IconButton(
                   tooltip: _obscure ? 'Show value' : 'Hide value',
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 16),
+                  icon: Icon(_obscure ? AppIcons.visibility : AppIcons.visibilityOff, size: 16),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 )
               : null,
@@ -801,7 +802,7 @@ class _PrefFieldTileState extends State<_PrefFieldTile> {
               children: [
                 Expanded(child: textField),
                 const SizedBox(width: 6),
-                AppIconButton(icon: Icons.folder_open_rounded, tooltip: 'Browse server folders', onPressed: widget.enabled ? widget.onBrowse : null),
+                AppIconButton(icon: AppIcons.folderOpen, tooltip: 'Browse server folders', onPressed: widget.enabled ? widget.onBrowse : null),
               ],
             )
           : textField;

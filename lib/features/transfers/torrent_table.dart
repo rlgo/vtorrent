@@ -4,6 +4,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../models/torrent.dart';
 import '../../widgets/data_table.dart';
+import '../../widgets/app_icons.dart';
 
 class TorrentColumnSpec {
   const TorrentColumnSpec({
@@ -52,14 +53,14 @@ Color torrentStatusColor(Torrent t, AppPalette palette) {
 }
 
 IconData torrentStatusIcon(Torrent t) {
-  if (t.isErrored) return Icons.error_outline_rounded;
-  if (t.isStopped) return t.isCompleted ? Icons.check_circle_outline_rounded : Icons.pause_circle_outline_rounded;
-  if (t.isSeeding) return Icons.north_rounded;
-  if (t.isDownloading) return t.isStalled ? Icons.hourglass_bottom_rounded : Icons.south_rounded;
-  if (t.isChecking) return Icons.fact_check_outlined;
-  if (t.isQueued) return Icons.schedule_rounded;
-  if (t.isMoving) return Icons.drive_file_move_outline;
-  return Icons.circle_outlined;
+  if (t.isErrored) return AppIcons.errorOutline;
+  if (t.isStopped) return t.isCompleted ? AppIcons.checkCircleOutline : AppIcons.pauseCircleOutline;
+  if (t.isSeeding) return AppIcons.north;
+  if (t.isDownloading) return t.isStalled ? AppIcons.hourglassBottom : AppIcons.south;
+  if (t.isChecking) return AppIcons.factCheck;
+  if (t.isQueued) return AppIcons.schedule;
+  if (t.isMoving) return AppIcons.driveFileMove;
+  return AppIcons.circleOutlined;
 }
 
 /// Builds the columns for the shared [AppDataTable] from the ordered specs.
@@ -171,7 +172,7 @@ Widget _torrentCell(BuildContext context, String id, Torrent t) {
             if (t.hasTrackerError || t.hasTrackerWarning)
               Padding(
                 padding: const EdgeInsets.only(left: 3),
-                child: Icon(Icons.warning_amber_rounded, size: 12, color: t.hasTrackerError ? palette.danger : palette.warning),
+                child: Icon(AppIcons.warningAmber, size: 12, color: t.hasTrackerError ? palette.danger : palette.warning),
               ),
           ],
         ),

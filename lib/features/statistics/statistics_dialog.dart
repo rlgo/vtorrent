@@ -7,6 +7,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_icons.dart';
 
 Future<void> showStatisticsDialog(BuildContext context) {
   return showDialog<void>(context: context, builder: (_) => const _StatisticsDialog());
@@ -20,7 +21,6 @@ class _StatisticsDialog extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final state = session.sync.serverState;
     final history = session.speedHistory;
-    final caps = session.capabilities;
     final palette = context.palette;
     final cacheHitRate = state.readCacheHits; // ratio 0..1 in qBittorrent
 
@@ -52,8 +52,7 @@ class _StatisticsDialog extends ConsumerWidget {
 
     return AppDialog(
       title: 'Statistics',
-      subtitle: 'Performance and transfer totals reported by the server${caps == null ? '' : ' · qBittorrent ${caps.appVersion}'}.',
-      icon: Icons.query_stats_rounded,
+      icon: AppIcons.queryStats,
       width: 820,
       actions: [AppButton(label: 'Close', onPressed: () => Navigator.of(context).pop())],
       child: Column(
@@ -93,15 +92,10 @@ class _StatisticsDialog extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           const SectionLabel('Transfer & capacity'),
-          _StatGrid(entries: main),
+          _StatList(entries: main),
           const SizedBox(height: 16),
           const SectionLabel('Performance & cache'),
-          _StatGrid(entries: performance),
-          const SizedBox(height: 12),
-          Text(
-            'Statistics come from sync/maindata and update live while this dialog is open. Speed history covers the current app session only.',
-            style: TextStyle(fontSize: 11.5, color: palette.muted, height: 1.4),
-          ),
+          _StatList(entries: performance),
         ],
       ),
     );
@@ -121,39 +115,71 @@ class _StatisticsDialog extends ConsumerWidget {
   }
 }
 
-class _StatGrid extends StatelessWidget {
-  const _StatGrid({required this.entries});
+class _StatList extends StatelessWidget {
+  const _StatList({required this.entries});
   final List<({String label, String value, String? hint})> entries;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 700 ? 3 : 2;
-        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: entries
-              .map((e) => SizedBox(
-                    width: width,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(color: context.palette.panelAlt.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(9), border: Border.all(color: context.palette.border)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(e.label, style: TextStyle(fontSize: 11, color: context.palette.muted)),
-                          const SizedBox(height: 3),
-                          Text(e.value, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                          if (e.hint != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(e.hint!, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: context.palette.muted))),
-                        ],
-                      ),
-                    ),
-                  ))
-              .toList(),
-        );
+        final columns = constraints.maxWidth >= 560 ? 2 : 1;
+        final rows = (entries.length / columns).ceil();
+        final columnsWidgets = <Widget>[];
+        for (var c = 0; c < columns; c++) {
+          final start = c * rows;
+          if (start >= entries.length) break;
+          final slice = entries.sublist(start, math.min(start + rows, entries.length));
+          if (c > 0) columnsWidgets.add(const SizedBox(width: 24));
+          columnsWidgets.add(
+            Expanded(
+              child: Column(
+                children: [
+                  for (var i = 0; i < slice.length; i++) ...[
+                    if (i > 0) Divider(height: 1, thickness: 1, color: palette.border.withValues(alpha: 0.55)),
+                    _StatRow(entry: slice[i]),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: columnsWidgets);
       },
+    );
+  }
+}
+
+class _StatRow extends StatelessWidget {
+  const _StatRow({required this.entry});
+  final ({String label, String value, String? hint}) entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(entry.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: palette.muted)),
+          ),
+          if (entry.hint != null) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(entry.hint!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: TextStyle(fontSize: 10.5, color: palette.muted.withValues(alpha: 0.85))),
+            ),
+          ],
+          const SizedBox(width: 8),
+          Text(
+            entry.value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+          ),
+        ],
+      ),
     );
   }
 }

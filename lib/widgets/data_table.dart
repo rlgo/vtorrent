@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme.dart';
+import 'app_icons.dart';
 
 /// Column definition for [AppDataTable].
 ///
@@ -293,6 +294,7 @@ class AppDataTable<T> extends StatefulWidget {
     required this.sortAscending,
     required this.onSort,
     this.onRowTap,
+    this.onRowDoubleTap,
     this.onNavigate,
     this.onActivate,
     this.onSelectAll,
@@ -321,11 +323,13 @@ class AppDataTable<T> extends StatefulWidget {
   final ValueChanged<String> onSort;
   final void Function(String key, {required bool toggle, required bool range})?
   onRowTap;
+  final void Function(String key)? onRowDoubleTap;
   final void Function(int delta, {required bool extend})? onNavigate;
   final VoidCallback? onActivate;
   final VoidCallback? onSelectAll;
   final List<AppContextMenuEntry> Function(String key)? rowContextMenuBuilder;
-  final List<AppContextMenuEntry> Function(String columnId)? headerContextMenuBuilder;
+  final List<AppContextMenuEntry> Function(String columnId)?
+  headerContextMenuBuilder;
   final List<AppContextMenuEntry> Function()? emptyContextMenuBuilder;
   final void Function(String id, double newWidth)? onColumnResize;
   final VoidCallback? onColumnResizeEnd;
@@ -562,7 +566,11 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   // Context menu
   // ---------------------------------------------------------------------------
 
-  void _showContextMenu(String key, Offset globalPosition, List<AppContextMenuEntry> entries) {
+  void _showContextMenu(
+    String key,
+    Offset globalPosition,
+    List<AppContextMenuEntry> entries,
+  ) {
     if (!mounted) return;
     if (entries.isEmpty) {
       if (_menuEntries != null) _closeContextMenu();
@@ -617,12 +625,20 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
 
   void _openHeaderContextMenu(String columnId, Offset globalPosition) {
     if (widget.headerContextMenuBuilder == null) return;
-    _showContextMenu('header:$columnId', globalPosition, widget.headerContextMenuBuilder!(columnId));
+    _showContextMenu(
+      'header:$columnId',
+      globalPosition,
+      widget.headerContextMenuBuilder!(columnId),
+    );
   }
 
   void _openEmptyContextMenu(Offset globalPosition) {
     if (widget.emptyContextMenuBuilder == null) return;
-    _showContextMenu('empty', globalPosition, widget.emptyContextMenuBuilder!());
+    _showContextMenu(
+      'empty',
+      globalPosition,
+      widget.emptyContextMenuBuilder!(),
+    );
   }
 
   void _closeContextMenu() {
@@ -752,11 +768,17 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
             children: [
               if (item.checked != null) ...[
                 Icon(
-                  item.checked! ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                  item.checked!
+                      ? AppIcons.checkBox
+                      : AppIcons.checkBoxOutlineBlank,
                   size: 16,
                   color: item.checked!
-                      ? (item.enabled ? context.colors.primary : palette.muted.withValues(alpha: 0.55))
-                      : palette.muted.withValues(alpha: item.enabled ? 0.85 : 0.4),
+                      ? (item.enabled
+                            ? context.colors.primary
+                            : palette.muted.withValues(alpha: 0.55))
+                      : palette.muted.withValues(
+                          alpha: item.enabled ? 0.85 : 0.4,
+                        ),
                 ),
                 const SizedBox(width: 10),
               ] else if (item.icon != null) ...[
@@ -801,7 +823,8 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       return SizedBox.expand(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onSecondaryTapDown: (details) => _openEmptyContextMenu(details.globalPosition),
+          onSecondaryTapDown: (details) =>
+              _openEmptyContextMenu(details.globalPosition),
           child: emptyWidget,
         ),
       );
@@ -896,9 +919,12 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                       Expanded(
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onSecondaryTapDown: widget.emptyContextMenuBuilder == null
+                          onSecondaryTapDown:
+                              widget.emptyContextMenuBuilder == null
                               ? null
-                              : (details) => _openEmptyContextMenu(details.globalPosition),
+                              : (details) => _openEmptyContextMenu(
+                                  details.globalPosition,
+                                ),
                           child: ListView.builder(
                             controller: _vertical,
                             itemExtent: widget.rowHeight,
@@ -924,6 +950,9 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                                         toggle: toggle,
                                         range: range,
                                       ),
+                                onDoubleTap: widget.onRowDoubleTap == null
+                                    ? null
+                                    : () => widget.onRowDoubleTap!(key),
                                 onSecondaryTap:
                                     widget.rowContextMenuBuilder == null
                                     ? null
@@ -952,7 +981,9 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
               thumbColor: scrollbarTheme.thumbColor?.resolve(states),
               crossAxisMargin: scrollbarTheme.crossAxisMargin ?? 2,
               padding: EdgeInsets.only(
-                top: AppDataTable.headerHeight + (MediaQuery.paddingOf(context).top),
+                top:
+                    AppDataTable.headerHeight +
+                    (MediaQuery.paddingOf(context).top),
               ),
               scrollbarOrientation: ScrollbarOrientation.right,
               notificationPredicate: (notification) =>
@@ -992,16 +1023,16 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                  color: active ? context.colors.primary : context.colors.onSurface.withValues(alpha: 0.92),
+                  color: active
+                      ? context.colors.primary
+                      : context.colors.onSurface.withValues(alpha: 0.92),
                 ),
               ),
             ),
             if (active) ...[
               const SizedBox(width: 2),
               Icon(
-                ascending
-                    ? Icons.arrow_upward_rounded
-                    : Icons.arrow_downward_rounded,
+                ascending ? AppIcons.arrowUpward : AppIcons.arrowDownward,
                 size: 12,
                 color: context.colors.primary,
               ),
@@ -1023,7 +1054,8 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
         behavior: HitTestBehavior.opaque,
         onSecondaryTapDown: widget.headerContextMenuBuilder == null
             ? null
-            : (details) => _openHeaderContextMenu(col.id, details.globalPosition),
+            : (details) =>
+                  _openHeaderContextMenu(col.id, details.globalPosition),
         onHorizontalDragStart: canReorder
             ? (_) => _startColumnDrag(col.id)
             : null,
@@ -1068,8 +1100,11 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
               },
               onPointerUp: (event) {
                 final down = _headerSortDownPosition;
-                if (event.pointer == _headerSortPointer && down != null && col.sortable) {
-                  if ((event.position - down).distance <= 8) widget.onSort(col.id);
+                if (event.pointer == _headerSortPointer &&
+                    down != null &&
+                    col.sortable) {
+                  if ((event.position - down).distance <= 8)
+                    widget.onSort(col.id);
                 }
                 _headerSortPointer = null;
                 _headerSortDownPosition = null;
@@ -1142,6 +1177,7 @@ class _DataRow<T> extends StatefulWidget {
     required this.alternate,
     required this.tableFocused,
     this.onTap,
+    this.onDoubleTap,
     this.onSecondaryTap,
   });
 
@@ -1155,6 +1191,7 @@ class _DataRow<T> extends StatefulWidget {
   final bool alternate;
   final bool tableFocused;
   final void Function(bool toggle, bool range)? onTap;
+  final VoidCallback? onDoubleTap;
   final void Function(Offset globalPosition)? onSecondaryTap;
 
   @override
@@ -1182,7 +1219,10 @@ class _DataRowState<T> extends State<_DataRow<T>> {
     }
 
     return MouseRegion(
-      cursor: widget.onTap != null || widget.onSecondaryTap != null
+      cursor:
+          widget.onTap != null ||
+              widget.onDoubleTap != null ||
+              widget.onSecondaryTap != null
           ? SystemMouseCursors.click
           : SystemMouseCursors.basic,
       onEnter: (_) => setState(() => _hover = true),
@@ -1198,6 +1238,7 @@ class _DataRowState<T> extends State<_DataRow<T>> {
                 final shift = keyboard.isShiftPressed;
                 widget.onTap!(meta, shift);
               },
+        onDoubleTap: widget.onDoubleTap,
         onSecondaryTapDown: widget.onSecondaryTap == null
             ? null
             : (details) => widget.onSecondaryTap!(details.globalPosition),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vtorrent/core/theme.dart';
 import 'package:vtorrent/widgets/common.dart';
+import 'package:vtorrent/widgets/app_icons.dart';
 
 Widget _gallery(ThemeData theme, ValueChanged<String> onMenuSelected) {
   return MaterialApp(
@@ -19,7 +20,7 @@ Widget _gallery(ThemeData theme, ValueChanged<String> onMenuSelected) {
                 AppButton(
                   key: const ValueKey('btn-regular'),
                   label: 'Regular',
-                  icon: Icons.add_rounded,
+                  icon: AppIcons.add,
                   variant: AppButtonVariant.primary,
                   onPressed: () {},
                 ),
@@ -27,7 +28,7 @@ Widget _gallery(ThemeData theme, ValueChanged<String> onMenuSelected) {
                 AppButton(
                   key: const ValueKey('btn-dense'),
                   label: 'Dense',
-                  icon: Icons.play_arrow_rounded,
+                  icon: AppIcons.playArrow,
                   dense: true,
                   onPressed: () {},
                 ),
@@ -45,8 +46,8 @@ Widget _gallery(ThemeData theme, ValueChanged<String> onMenuSelected) {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppIconButton(key: const ValueKey('icon-regular'), icon: Icons.info_outline_rounded, tooltip: 'Info', onPressed: () {}),
-                AppIconButton(key: const ValueKey('icon-compact'), icon: Icons.close_rounded, tooltip: 'Close', compact: true, onPressed: () {}),
+                AppIconButton(key: const ValueKey('icon-regular'), icon: AppIcons.infoOutline, tooltip: 'Info', onPressed: () {}),
+                AppIconButton(key: const ValueKey('icon-compact'), icon: AppIcons.close, tooltip: 'Close', compact: true, onPressed: () {}),
                 const SizedBox(width: 8),
                 AppInkWell(
                   key: const ValueKey('ink-tile'),
@@ -60,7 +61,7 @@ Widget _gallery(ThemeData theme, ValueChanged<String> onMenuSelected) {
                   tooltip: 'Menu',
                   onSelected: onMenuSelected,
                   itemBuilder: (_) => const [PopupMenuItem<String>(value: 'x', child: Text('Menu item X'))],
-                  child: const SizedBox(width: 34, height: 34, child: Center(child: Icon(Icons.more_horiz_rounded))),
+                  child: const SizedBox(width: 34, height: 34, child: Center(child: Icon(AppIcons.moreHoriz))),
                 ),
               ],
             ),

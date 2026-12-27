@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../data/local_store.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_icons.dart';
 
 /// Number of app-settings fields in [draft] that differ from [saved].
 /// Structural settings (column widths, hidden columns, sort order, last
@@ -197,7 +198,7 @@ class AppSettingsPanel extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(padding: const EdgeInsets.only(top: 1), child: Icon(Icons.laptop_mac_rounded, size: 16, color: context.colors.primary)),
+              Padding(padding: const EdgeInsets.only(top: 1), child: Icon(AppIcons.laptopMac, size: 16, color: context.colors.primary)),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(

@@ -6,6 +6,7 @@ import '../../core/errors.dart';
 import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_icons.dart';
 
 Future<void> showSpeedLimitsDialog(BuildContext context) {
   return showDialog<void>(context: context, builder: (_) => const _SpeedLimitsDialog());
@@ -140,7 +141,7 @@ class _SpeedLimitsDialogState extends ConsumerState<_SpeedLimitsDialog> {
     return AppDialog(
       title: 'Speed limits',
       subtitle: 'Set global limits and alternative limits used when Alt speed mode is enabled.',
-      icon: Icons.speed_rounded,
+      icon: AppIcons.speed,
       width: 560,
       actions: [
         AppButton(label: 'Cancel', onPressed: _busy ? null : () => Navigator.of(context).pop()),
@@ -162,7 +163,7 @@ class _SpeedLimitsDialogState extends ConsumerState<_SpeedLimitsDialog> {
                     key: const ValueKey('speed-limit-dl'),
                     controller: _down,
                     label: 'Download limit (KiB/s)',
-                    icon: Icons.south_rounded,
+                    icon: AppIcons.south,
                     autofocus: true,
                   ),
                 ),
@@ -172,7 +173,7 @@ class _SpeedLimitsDialogState extends ConsumerState<_SpeedLimitsDialog> {
                     key: const ValueKey('speed-limit-up'),
                     controller: _up,
                     label: 'Upload limit (KiB/s)',
-                    icon: Icons.north_rounded,
+                    icon: AppIcons.north,
                   ),
                 ),
               ],
@@ -187,7 +188,7 @@ class _SpeedLimitsDialogState extends ConsumerState<_SpeedLimitsDialog> {
                     key: const ValueKey('speed-limit-alt-dl'),
                     controller: _altDown,
                     label: 'Alternative download (KiB/s)',
-                    icon: Icons.south_rounded,
+                    icon: AppIcons.south,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -196,7 +197,7 @@ class _SpeedLimitsDialogState extends ConsumerState<_SpeedLimitsDialog> {
                     key: const ValueKey('speed-limit-alt-up'),
                     controller: _altUp,
                     label: 'Alternative upload (KiB/s)',
-                    icon: Icons.north_rounded,
+                    icon: AppIcons.north,
                   ),
                 ),
               ],

@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/logo.dart';
+import '../../widgets/app_icons.dart';
 
 Future<void> showAboutDialog(BuildContext context) {
   return showDialog<void>(context: context, builder: (_) => const _AboutDialog());
@@ -64,7 +65,7 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
         confirmLabel: 'Shut down server',
         destructive: true,
         checkboxLabel: 'I understand active transfers will stop',
-        icon: Icons.power_settings_new_rounded,
+        icon: AppIcons.powerSettingsNew,
       );
       if (!ok || !mounted) return;
     }
@@ -90,10 +91,10 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
         builder: (dialogContext) => AppDialog(
           title: 'New Web API key',
           subtitle: 'Copy this key now. qBittorrent will not show it again.',
-          icon: Icons.key_rounded,
+          icon: AppIcons.key,
           width: 540,
           actions: [
-            AppButton(label: 'Copy key', icon: Icons.copy_rounded, onPressed: () => copyToClipboard(dialogContext, key, message: 'API key copied')),
+            AppButton(label: 'Copy key', icon: AppIcons.copy, onPressed: () => copyToClipboard(dialogContext, key, message: 'API key copied')),
             AppButton(label: 'Done', variant: AppButtonVariant.primary, onPressed: () => Navigator.of(dialogContext).pop()),
           ],
           child: SelectableText(key, style: const TextStyle(fontFamily: 'Menlo', fontSize: 13, height: 1.45)),
@@ -131,7 +132,6 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final colors = context.colors;
     final session = ref.watch(sessionProvider);
     final caps = session.capabilities;
     final profile = session.profile;
@@ -162,28 +162,6 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              const VTorrentLogo(key: ValueKey('about-logo'), size: 48),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('vTorrent', style: context.texts.titleLarge?.copyWith(fontSize: 20)),
-                    Text('Version 1.0.0 · Native qBittorrent desktop client', style: TextStyle(fontSize: 12.5, color: palette.muted)),
-                  ],
-                ),
-              ),
-              Pill('Flutter desktop', color: colors.primary, dense: true),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'vTorrent is an independent, native front-end for the qBittorrent Web API. It does not include or modify qBittorrent and is not affiliated with the qBittorrent project. Transfers run entirely on your qBittorrent server.',
-            style: TextStyle(fontSize: 13, height: 1.45, color: colors.onSurface.withValues(alpha: 0.9)),
-          ),
-          const SizedBox(height: 16),
           const SectionLabel('Connected server'),
           Container(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
@@ -209,11 +187,11 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              AppButton(label: 'qBittorrent.org', icon: Icons.open_in_new_rounded, dense: true, variant: AppButtonVariant.ghost, onPressed: () => _openUrl('https://www.qbittorrent.org')),
-              AppButton(label: 'Web API docs', icon: Icons.open_in_new_rounded, dense: true, variant: AppButtonVariant.ghost, onPressed: () => _openUrl('https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-5.0)')),
+              AppButton(label: 'qBittorrent.org', icon: AppIcons.openInNew, dense: true, variant: AppButtonVariant.ghost, onPressed: () => _openUrl('https://www.qbittorrent.org')),
+              AppButton(label: 'Web API docs', icon: AppIcons.openInNew, dense: true, variant: AppButtonVariant.ghost, onPressed: () => _openUrl('https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-5.0)')),
               AppButton(
                 label: 'Copy diagnostics',
-                icon: Icons.copy_rounded,
+                icon: AppIcons.copy,
                 dense: true,
                 variant: AppButtonVariant.ghost,
                 onPressed: () {
@@ -230,9 +208,9 @@ class _AboutDialogState extends ConsumerState<_AboutDialog> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (caps?.supportsApiKey == true) AppButton(label: 'Rotate API key…', icon: Icons.key_rounded, dense: true, onPressed: _busy ? null : _rotateApiKey),
-                if (caps?.supportsApiKey == true) AppButton(label: 'Delete API key…', icon: Icons.key_off_rounded, dense: true, variant: AppButtonVariant.ghost, onPressed: _busy ? null : _deleteApiKey),
-                AppButton(label: 'Shut down qBittorrent…', icon: Icons.power_settings_new_rounded, dense: true, variant: AppButtonVariant.ghost, onPressed: _busy ? null : _shutdown),
+                if (caps?.supportsApiKey == true) AppButton(label: 'Rotate API key…', icon: AppIcons.key, dense: true, onPressed: _busy ? null : _rotateApiKey),
+                if (caps?.supportsApiKey == true) AppButton(label: 'Delete API key…', icon: AppIcons.keyOff, dense: true, variant: AppButtonVariant.ghost, onPressed: _busy ? null : _deleteApiKey),
+                AppButton(label: 'Shut down qBittorrent…', icon: AppIcons.powerSettingsNew, dense: true, variant: AppButtonVariant.ghost, onPressed: _busy ? null : _shutdown),
               ],
             ),
           ],

@@ -10,6 +10,7 @@ import '../../data/local_store.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/data_table.dart';
+import '../../widgets/app_icons.dart';
 
 class LogPage extends ConsumerStatefulWidget {
   const LogPage({super.key});
@@ -249,13 +250,13 @@ class _LogPageState extends ConsumerState<LogPage> {
     return [
       AppContextMenuItem(
         label: 'Copy message',
-        icon: Icons.copy_rounded,
+        icon: AppIcons.copy,
         enabled: message.isNotEmpty,
         onSelected: message.isEmpty ? null : () => copyToClipboard(context, message, message: 'Log message copied'),
       ),
       AppContextMenuItem(
         label: 'Copy row',
-        icon: Icons.content_copy_rounded,
+        icon: AppIcons.contentCopy,
         onSelected: () => copyToClipboard(context, '$ts [$level] $message', message: 'Log row copied'),
       ),
     ];
@@ -271,13 +272,13 @@ class _LogPageState extends ConsumerState<LogPage> {
     return [
       AppContextMenuItem(
         label: 'Copy IP address',
-        icon: Icons.copy_rounded,
+        icon: AppIcons.copy,
         enabled: ip.isNotEmpty,
         onSelected: ip.isEmpty ? null : () => copyToClipboard(context, ip, message: 'IP address copied'),
       ),
       AppContextMenuItem(
         label: 'Copy row',
-        icon: Icons.content_copy_rounded,
+        icon: AppIcons.contentCopy,
         onSelected: () => copyToClipboard(context, '$ts $ip $reason', message: 'Log row copied'),
       ),
     ];
@@ -446,10 +447,10 @@ class _LogPageState extends ConsumerState<LogPage> {
                   style: const TextStyle(fontSize: 12.5),
                   decoration: InputDecoration(
                     hintText: _tab == 0 ? 'Filter log messages…' : 'Filter IP or reason…',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                    prefixIcon: const Icon(AppIcons.search, size: 16),
                     prefixIconConstraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                    suffixIcon: _filter.text.isEmpty ? null : AppIconButton(compact: true, icon: Icons.close_rounded, tooltip: 'Clear filter', onPressed: () => setState(_filter.clear)),
+                    suffixIcon: _filter.text.isEmpty ? null : AppIconButton(compact: true, icon: AppIcons.close, tooltip: 'Clear filter', onPressed: () => setState(_filter.clear)),
                   ),
                 ),
               ),
@@ -472,13 +473,13 @@ class _LogPageState extends ConsumerState<LogPage> {
                 ),
               ),
               const SizedBox(width: 4),
-              AppIconButton(compact: true, icon: Icons.copy_rounded, tooltip: 'Copy visible entries', onPressed: () {
+              AppIconButton(compact: true, icon: AppIcons.copy, tooltip: 'Copy visible entries', onPressed: () {
                   final text = _tab == 0
                       ? mainEntries.map((e) => '${Fmt.dateTime((e['timestamp'] as num?)?.toInt())} [${_levelName((e['type'] as num?)?.toInt() ?? 1)}] ${e['message']}').join('\n')
                       : peerEntries.map((e) => '${Fmt.dateTime((e['timestamp'] as num?)?.toInt())} ${e['ip']} ${e['reason']}').join('\n');
                   copyToClipboard(context, text, message: 'Log copied to clipboard');
                 }),
-              AppIconButton(icon: Icons.refresh_rounded, tooltip: 'Reload log', onPressed: _loading ? null : _reload),
+              AppIconButton(icon: AppIcons.refresh, tooltip: 'Reload log', onPressed: _loading ? null : _reload),
             ],
           ),
         ),
@@ -513,7 +514,7 @@ class _LogPageState extends ConsumerState<LogPage> {
   Widget _buildMainLog(BuildContext context, List<Map<String, dynamic>> entries, List<AppTableColumn<Map<String, dynamic>>> baseColumns, AppSettings settings) {
     if (entries.isEmpty) {
       return EmptyState(
-        icon: Icons.receipt_long_outlined,
+        icon: AppIcons.receiptLong,
         title: _main.isEmpty ? 'No log messages' : 'No messages match the filter',
         message: _main.isEmpty ? 'qBittorrent has not reported any messages at the selected level.' : 'Try a different search term or log level.',
       );
@@ -557,7 +558,7 @@ class _LogPageState extends ConsumerState<LogPage> {
   Widget _buildPeerLog(BuildContext context, List<Map<String, dynamic>> entries, List<AppTableColumn<Map<String, dynamic>>> baseColumns, AppSettings settings) {
     if (entries.isEmpty) {
       return const EmptyState(
-        icon: Icons.shield_outlined,
+        icon: AppIcons.shield,
         title: 'No blocked peers',
         message: 'IPs blocked by qBittorrent’s IP filter or ban list appear here. Log only shows entries since the log was cleared.',
       );

@@ -5,6 +5,7 @@ import '../../core/errors.dart';
 import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_icons.dart';
 
 /// Browses directories on the qBittorrent host (not on this Mac).
 Future<String?> showRemoteDirectoryDialog(BuildContext context, {String initialPath = '', String title = 'Choose folder on server'}) {
@@ -126,13 +127,13 @@ class _RemoteDirectoryDialogState extends ConsumerState<_RemoteDirectoryDialog> 
     return AppDialog(
       title: widget.title,
       subtitle: 'Browse folders on the machine running qBittorrent.',
-      icon: Icons.folder_open_rounded,
+      icon: AppIcons.folderOpen,
       width: 600,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
         AppButton(
           label: 'Select this folder',
-          icon: Icons.check_rounded,
+          icon: AppIcons.check,
           variant: AppButtonVariant.primary,
           onPressed: current.isEmpty ? null : () => Navigator.of(context).pop(current),
         ),
@@ -149,12 +150,12 @@ class _RemoteDirectoryDialogState extends ConsumerState<_RemoteDirectoryDialog> 
                     controller: _pathController,
                     autofocus: false,
                     style: const TextStyle(fontFamily: 'Menlo', fontSize: 12.5),
-                    decoration: const InputDecoration(labelText: 'Server folder path', prefixIcon: Icon(Icons.folder_outlined, size: 17)),
+                    decoration: const InputDecoration(labelText: 'Server folder path', prefixIcon: Icon(AppIcons.folder, size: 17)),
                     onSubmitted: (v) => _load(v),
                   ),
                 ),
                 const SizedBox(width: 8),
-                AppButton(label: 'Go', icon: Icons.arrow_forward_rounded, onPressed: _loading ? null : () => _load(_pathController.text)),
+                AppButton(label: 'Go', icon: AppIcons.arrowForward, onPressed: _loading ? null : () => _load(_pathController.text)),
               ],
             ),
             const SizedBox(height: 10),
@@ -175,13 +176,13 @@ class _RemoteDirectoryDialogState extends ConsumerState<_RemoteDirectoryDialog> 
                             children: [
                               if (parent.isNotEmpty && parent != current)
                                 _DirRow(
-                                  icon: Icons.drive_file_move_outline,
+                                  icon: AppIcons.driveFileMove,
                                   name: '..  (parent folder)',
                                   muted: true,
                                   onTap: () => _load(parent),
                                 ),
                               ..._entries.map((dir) => _DirRow(
-                                    icon: Icons.folder_rounded,
+                                    icon: AppIcons.folder,
                                     name: dir,
                                     onTap: () => _load(_join(current, dir)),
                                   )),

@@ -6,6 +6,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_icons.dart';
 
 Future<void> showCookiesDialog(BuildContext context) {
   return showDialog<void>(context: context, builder: (_) => const _CookiesDialog());
@@ -109,11 +110,11 @@ class _CookiesDialogState extends ConsumerState<_CookiesDialog> {
     return AppDialog(
       title: 'Download cookies',
       subtitle: 'Cookies qBittorrent sends when fetching .torrent files from private trackers and other sites that require a session.',
-      icon: Icons.cookie_outlined,
+      icon: AppIcons.cookie,
       width: 780,
       actions: [
         AppButton(label: 'Close', onPressed: () => Navigator.of(context).pop()),
-        AppButton(label: 'Add cookie', icon: Icons.add_rounded, variant: AppButtonVariant.primary, onPressed: _busy ? null : () => _edit()),
+        AppButton(label: 'Add cookie', icon: AppIcons.add, variant: AppButtonVariant.primary, onPressed: _busy ? null : () => _edit()),
       ],
       child: SizedBox(
         height: 420,
@@ -126,10 +127,10 @@ class _CookiesDialogState extends ConsumerState<_CookiesDialog> {
                   ? const LoadingView(label: 'Loading cookies…')
                   : _cookies.isEmpty
                       ? EmptyState(
-                          icon: Icons.cookie_outlined,
+                          icon: AppIcons.cookie,
                           title: 'No download cookies',
                           message: 'Add a cookie when a private site requires you to be signed in to download its .torrent files. This is separate from your qBittorrent login.',
-                          action: AppButton(label: 'Add cookie', icon: Icons.add_rounded, variant: AppButtonVariant.primary, onPressed: () => _edit()),
+                          action: AppButton(label: 'Add cookie', icon: AppIcons.add, variant: AppButtonVariant.primary, onPressed: () => _edit()),
                         )
                       : Container(
                           decoration: BoxDecoration(color: context.isDark ? const Color(0xFF0C121A) : Colors.white, borderRadius: BorderRadius.circular(9), border: Border.all(color: palette.border)),
@@ -169,8 +170,8 @@ class _CookiesDialogState extends ConsumerState<_CookiesDialog> {
                                             child: Row(
                                               mainAxisAlignment: MainAxisAlignment.end,
                                               children: [
-                                                AppIconButton(compact: true, icon: Icons.edit_outlined, tooltip: 'Edit cookie', onPressed: _busy ? null : () => _edit(existing: c, index: i)),
-                                                AppIconButton(compact: true, icon: Icons.delete_outline_rounded, tooltip: 'Remove cookie', color: palette.danger, onPressed: _busy ? null : () => _delete(i)),
+                                                AppIconButton(compact: true, icon: AppIcons.edit, tooltip: 'Edit cookie', onPressed: _busy ? null : () => _edit(existing: c, index: i)),
+                                                AppIconButton(compact: true, icon: AppIcons.deleteOutline, tooltip: 'Remove cookie', color: palette.danger, onPressed: _busy ? null : () => _delete(i)),
                                               ],
                                             ),
                                           ),
@@ -248,7 +249,7 @@ class _CookieEditorDialogState extends State<_CookieEditorDialog> {
     return AppDialog(
       title: widget.existing == null ? 'Add cookie' : 'Edit cookie',
       subtitle: 'This cookie is sent by qBittorrent when it downloads .torrent files.',
-      icon: Icons.cookie_outlined,
+      icon: AppIcons.cookie,
       width: 520,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
@@ -266,7 +267,7 @@ class _CookieEditorDialogState extends State<_CookieEditorDialog> {
             ],
           ),
           const SizedBox(height: 12),
-          TextField(controller: _value, decoration: const InputDecoration(labelText: 'Value', hintText: 'Cookie value', prefixIcon: Icon(Icons.key_rounded, size: 17))),
+          TextField(controller: _value, decoration: const InputDecoration(labelText: 'Value', hintText: 'Cookie value', prefixIcon: Icon(AppIcons.key, size: 17))),
           const SizedBox(height: 12),
           Row(
             children: [

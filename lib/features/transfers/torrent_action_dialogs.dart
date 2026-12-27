@@ -9,6 +9,7 @@ import '../../models/torrent.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import 'remote_directory_dialog.dart';
+import '../../widgets/app_icons.dart';
 
 class DeleteChoice {
   const DeleteChoice({required this.deleteFiles});
@@ -37,7 +38,7 @@ class _DeleteTorrentsDialogState extends State<_DeleteTorrentsDialog> {
     final label = widget.count == 1 ? 'this torrent' : '${widget.count} torrents';
     return AppDialog(
       title: 'Remove $label?',
-      icon: Icons.delete_outline_rounded,
+      icon: AppIcons.deleteOutline,
       width: 480,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
@@ -140,7 +141,7 @@ class _SetLocationDialogState extends ConsumerState<_SetLocationDialog> {
     return AppDialog(
       title: widget.title,
       subtitle: widget.count == 1 ? 'Move the torrent’s files on the qBittorrent server.' : 'Move the files of ${widget.count} torrents on the qBittorrent server.',
-      icon: Icons.drive_file_move_outline,
+      icon: AppIcons.driveFileMove,
       width: 540,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
@@ -158,12 +159,12 @@ class _SetLocationDialogState extends ConsumerState<_SetLocationDialog> {
                   controller: _controller,
                   autofocus: true,
                   style: const TextStyle(fontFamily: 'Menlo', fontSize: 12.5),
-                  decoration: InputDecoration(labelText: 'Destination folder on server', errorText: _error, prefixIcon: const Icon(Icons.folder_outlined, size: 17)),
+                  decoration: InputDecoration(labelText: 'Destination folder on server', errorText: _error, prefixIcon: const Icon(AppIcons.folder, size: 17)),
                   onSubmitted: (_) => _submit(),
                 ),
               ),
               const SizedBox(width: 8),
-              AppButton(label: 'Browse…', icon: Icons.folder_open_rounded, onPressed: _browse),
+              AppButton(label: 'Browse…', icon: AppIcons.folderOpen, onPressed: _browse),
             ],
           ),
           const SizedBox(height: 10),
@@ -212,7 +213,7 @@ class _SetCategoryDialogState extends ConsumerState<_SetCategoryDialog> {
     if (!names.contains(_selected)) _selected = '';
     return AppDialog(
       title: 'Set category',
-      icon: Icons.folder_special_outlined,
+      icon: AppIcons.folderCog,
       width: 460,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
@@ -234,7 +235,7 @@ class _SetCategoryDialogState extends ConsumerState<_SetCategoryDialog> {
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,
-            child: AppButton(label: 'New category…', icon: Icons.add_rounded, variant: AppButtonVariant.ghost, dense: true, onPressed: _newCategory),
+            child: AppButton(label: 'New category…', icon: AppIcons.add, variant: AppButtonVariant.ghost, dense: true, onPressed: _newCategory),
           ),
           Text('Categories can also move torrents when automatic torrent management is enabled.', style: TextStyle(fontSize: 11.5, color: context.palette.muted)),
         ],
@@ -403,7 +404,7 @@ class _CategoryEditorDialogState extends ConsumerState<_CategoryEditorDialog> {
     return AppDialog(
       title: _editing ? 'Edit category' : 'New category',
       subtitle: _editing ? 'Update the save path and (on newer servers) share limits for “${widget.existing}”.' : 'Torrents assigned to a category can be filtered and saved to a dedicated folder.',
-      icon: Icons.folder_special_outlined,
+      icon: AppIcons.folderCog,
       width: 520,
       actions: [
         AppButton(label: 'Cancel', onPressed: _busy ? null : () => Navigator.of(context).pop()),
@@ -417,7 +418,7 @@ class _CategoryEditorDialogState extends ConsumerState<_CategoryEditorDialog> {
             controller: _name,
             autofocus: !_editing,
             enabled: !_editing,
-            decoration: InputDecoration(labelText: 'Category name', hintText: 'Movies', helperText: _editing ? 'Category names cannot be changed after creation.' : 'Use “Parent/Child” to create a nested subcategory.', prefixIcon: const Icon(Icons.label_outline_rounded, size: 17)),
+            decoration: InputDecoration(labelText: 'Category name', hintText: 'Movies', helperText: _editing ? 'Category names cannot be changed after creation.' : 'Use “Parent/Child” to create a nested subcategory.', prefixIcon: const Icon(AppIcons.labelOutline, size: 17)),
           ),
           const SizedBox(height: 12),
           Row(
@@ -427,11 +428,11 @@ class _CategoryEditorDialogState extends ConsumerState<_CategoryEditorDialog> {
                 child: TextField(
                   controller: _savePath,
                   style: const TextStyle(fontFamily: 'Menlo', fontSize: 12.5),
-                  decoration: InputDecoration(labelText: 'Save path on server', hintText: _loadingDefaults ? 'Loading default…' : '/downloads/movies', prefixIcon: const Icon(Icons.folder_outlined, size: 17)),
+                  decoration: InputDecoration(labelText: 'Save path on server', hintText: _loadingDefaults ? 'Loading default…' : '/downloads/movies', prefixIcon: const Icon(AppIcons.folder, size: 17)),
                 ),
               ),
               const SizedBox(width: 8),
-              AppButton(label: 'Browse…', icon: Icons.folder_open_rounded, onPressed: _busy ? null : _browse),
+              AppButton(label: 'Browse…', icon: AppIcons.folderOpen, onPressed: _busy ? null : _browse),
             ],
           ),
           if (supportsLimits) ...[
@@ -527,13 +528,13 @@ class _CategoryManagerDialogState extends ConsumerState<_CategoryManagerDialog> 
     return AppDialog(
       title: 'Categories',
       subtitle: 'Categories organize torrents and can optionally control where automatic torrent management stores them.',
-      icon: Icons.folder_special_outlined,
+      icon: AppIcons.folderCog,
       width: 680,
       actions: [
         AppButton(label: 'Close', onPressed: () => Navigator.of(context).pop()),
         AppButton(
           label: 'New category',
-          icon: Icons.add_rounded,
+          icon: AppIcons.add,
           variant: AppButtonVariant.primary,
           onPressed: _busy
               ? null
@@ -548,12 +549,12 @@ class _CategoryManagerDialogState extends ConsumerState<_CategoryManagerDialog> 
         height: 360,
         child: names.isEmpty
             ? EmptyState(
-                icon: Icons.folder_off_outlined,
+                icon: AppIcons.folderOff,
                 title: 'No categories yet',
                 message: 'Create categories such as “Movies” or “Linux ISOs” to group torrents and route downloads.',
                 action: AppButton(
                   label: 'Create the first category',
-                  icon: Icons.add_rounded,
+                  icon: AppIcons.add,
                   variant: AppButtonVariant.primary,
                   onPressed: () => showCategoryEditorDialog(context),
                 ),
@@ -573,7 +574,7 @@ class _CategoryManagerDialogState extends ConsumerState<_CategoryManagerDialog> 
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(color: context.colors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                          child: Icon(Icons.folder_rounded, size: 17, color: context.colors.primary),
+                          child: Icon(AppIcons.folder, size: 17, color: context.colors.primary),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -590,8 +591,8 @@ class _CategoryManagerDialogState extends ConsumerState<_CategoryManagerDialog> 
                             ],
                           ),
                         ),
-                        AppIconButton(icon: Icons.edit_outlined, tooltip: 'Edit category', onPressed: () => showCategoryEditorDialog(context, existing: name)),
-                        AppIconButton(icon: Icons.delete_outline_rounded, tooltip: 'Remove category', onPressed: () => _delete(name), color: context.palette.danger),
+                        AppIconButton(icon: AppIcons.edit, tooltip: 'Edit category', onPressed: () => showCategoryEditorDialog(context, existing: name)),
+                        AppIconButton(icon: AppIcons.deleteOutline, tooltip: 'Remove category', onPressed: () => _delete(name), color: context.palette.danger),
                       ],
                     ),
                   );
@@ -659,7 +660,7 @@ class _TagsManagerDialogState extends ConsumerState<_TagsManagerDialog> {
     return AppDialog(
       title: 'Tags',
       subtitle: 'Tags are shared labels you can attach to any number of torrents.',
-      icon: Icons.sell_outlined,
+      icon: AppIcons.sell,
       width: 560,
       actions: [AppButton(label: 'Close', onPressed: () => Navigator.of(context).pop())],
       child: SizedBox(
@@ -672,7 +673,7 @@ class _TagsManagerDialogState extends ConsumerState<_TagsManagerDialog> {
                 Expanded(
                   child: TextField(
                     controller: _newTag,
-                    decoration: const InputDecoration(labelText: 'New tag(s)', hintText: 'Comma-separated, e.g. linux, iso', prefixIcon: Icon(Icons.add_rounded, size: 18)),
+                    decoration: const InputDecoration(labelText: 'New tag(s)', hintText: 'Comma-separated, e.g. linux, iso', prefixIcon: Icon(AppIcons.add, size: 18)),
                     onSubmitted: (_) => _add(),
                   ),
                 ),
@@ -684,7 +685,7 @@ class _TagsManagerDialogState extends ConsumerState<_TagsManagerDialog> {
             const SizedBox(height: 12),
             Expanded(
               child: sorted.isEmpty
-                  ? EmptyState(icon: Icons.sell_outlined, title: 'No tags yet', message: 'Add tags above, then assign them from a torrent’s context menu.')
+                  ? EmptyState(icon: AppIcons.sell, title: 'No tags yet', message: 'Add tags above, then assign them from a torrent’s context menu.')
                   : ListView.separated(
                       itemCount: sorted.length,
                       separatorBuilder: (_, _) => Divider(height: 1, color: context.palette.border),
@@ -695,12 +696,12 @@ class _TagsManagerDialogState extends ConsumerState<_TagsManagerDialog> {
                           padding: const EdgeInsets.symmetric(vertical: 7),
                           child: Row(
                             children: [
-                              Icon(Icons.sell_outlined, size: 16, color: context.colors.primary),
+                              Icon(AppIcons.sell, size: 16, color: context.colors.primary),
                               const SizedBox(width: 9),
                               Expanded(child: Text(tag, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500))),
                               Pill('$count torrent${count == 1 ? '' : 's'}', dense: true),
                               const SizedBox(width: 6),
-                              AppIconButton(icon: Icons.delete_outline_rounded, tooltip: 'Delete tag', color: context.palette.danger, onPressed: () => _delete(tag)),
+                              AppIconButton(icon: AppIcons.deleteOutline, tooltip: 'Delete tag', color: context.palette.danger, onPressed: () => _delete(tag)),
                             ],
                           ),
                         );
@@ -764,7 +765,7 @@ class _SetTagsDialogState extends State<_SetTagsDialog> {
     return AppDialog(
       title: 'Set tags',
       subtitle: 'Selected tags replace the tags currently assigned to the chosen torrent(s).',
-      icon: Icons.sell_outlined,
+      icon: AppIcons.sell,
       width: 480,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
@@ -797,7 +798,7 @@ class _SetTagsDialogState extends State<_SetTagsDialog> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined, size: 14, color: selected ? context.colors.primary : palette.muted),
+                                Icon(selected ? AppIcons.checkCircle : AppIcons.circleOutlined, size: 14, color: selected ? context.colors.primary : palette.muted),
                                 const SizedBox(width: 5),
                                 Text(tag, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: selected ? context.colors.primary : context.colors.onSurface)),
                               ],
@@ -814,7 +815,7 @@ class _SetTagsDialogState extends State<_SetTagsDialog> {
               Expanded(
                 child: TextField(
                   controller: _newTag,
-                  decoration: const InputDecoration(labelText: 'Add new tag', hintText: 'Type a tag and press Enter', prefixIcon: Icon(Icons.add_rounded, size: 18)),
+                  decoration: const InputDecoration(labelText: 'Add new tag', hintText: 'Type a tag and press Enter', prefixIcon: Icon(AppIcons.add, size: 18)),
                   onSubmitted: (_) => _addNew(),
                 ),
               ),
@@ -888,7 +889,7 @@ class _TorrentLimitsDialogState extends State<_TorrentLimitsDialog> {
     return AppDialog(
       title: 'Torrent speed limits',
       subtitle: widget.count == 1 ? 'Per-torrent limits override the global limits for this torrent.' : 'Limits apply to the ${widget.count} selected torrents.',
-      icon: Icons.speed_rounded,
+      icon: AppIcons.speed,
       width: 470,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
@@ -900,9 +901,9 @@ class _TorrentLimitsDialogState extends State<_TorrentLimitsDialog> {
         children: [
           Row(
             children: [
-              Expanded(child: TextField(controller: _down, autofocus: true, decoration: const InputDecoration(labelText: 'Download (KiB/s)', hintText: 'Unlimited', prefixIcon: Icon(Icons.south_rounded, size: 17)), onSubmitted: (_) => _submit())),
+              Expanded(child: TextField(controller: _down, autofocus: true, decoration: const InputDecoration(labelText: 'Download (KiB/s)', hintText: 'Unlimited', prefixIcon: Icon(AppIcons.south, size: 17)), onSubmitted: (_) => _submit())),
               const SizedBox(width: 12),
-              Expanded(child: TextField(controller: _up, decoration: const InputDecoration(labelText: 'Upload (KiB/s)', hintText: 'Unlimited', prefixIcon: Icon(Icons.north_rounded, size: 17)), onSubmitted: (_) => _submit())),
+              Expanded(child: TextField(controller: _up, decoration: const InputDecoration(labelText: 'Upload (KiB/s)', hintText: 'Unlimited', prefixIcon: Icon(AppIcons.north, size: 17)), onSubmitted: (_) => _submit())),
             ],
           ),
           const SizedBox(height: 10),
@@ -974,7 +975,7 @@ class _ShareLimitsDialogState extends State<_ShareLimitsDialog> {
     return AppDialog(
       title: 'Share limits',
       subtitle: widget.count == 1 ? 'Control when this torrent stops seeding.' : 'Control when these ${widget.count} torrents stop seeding.',
-      icon: Icons.timelapse_rounded,
+      icon: AppIcons.timelapse,
       width: 520,
       actions: [
         AppButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),

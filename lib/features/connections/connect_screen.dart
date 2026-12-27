@@ -9,6 +9,7 @@ import '../../models/profile.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/logo.dart';
+import '../../widgets/app_icons.dart';
 
 class ConnectScreen extends ConsumerStatefulWidget {
   const ConnectScreen({super.key});
@@ -209,7 +210,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       message: '“${profile.name}” and its saved credentials will be removed from this Mac. The qBittorrent server is not affected.',
       confirmLabel: 'Remove',
       destructive: true,
-      icon: Icons.delete_outline_rounded,
+      icon: AppIcons.deleteOutline,
     );
     if (!ok) return;
     await ref.read(profilesProvider.notifier).delete(profile.id);
@@ -267,7 +268,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           const SizedBox(height: 12),
           if (connecting) ...[
             _StatusBanner(
-              icon: Icons.sync_rounded,
+              icon: AppIcons.sync,
               color: context.colors.primary,
               title: 'Connecting to ${session.profile?.name ?? 'qBittorrent'}…',
               message: 'Signing in and loading the transfer list.',
@@ -292,8 +293,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             decoration: const InputDecoration(
               labelText: 'WebUI address',
               hintText: 'http://localhost:8080 or https://qbt.example.com',
-              helperText: 'The URL you use to open qBittorrent’s WebUI, including any reverse-proxy path.',
-              prefixIcon: Icon(Icons.link_rounded, size: 18),
+              prefixIcon: Icon(AppIcons.link, size: 18),
             ),
           ),
           const SizedBox(height: 14),
@@ -310,7 +310,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               controller: _username,
               textInputAction: TextInputAction.next,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Username', hintText: 'admin', prefixIcon: Icon(Icons.person_outline_rounded, size: 18)),
+              decoration: const InputDecoration(labelText: 'Username', hintText: 'admin', prefixIcon: Icon(AppIcons.personOutline, size: 18)),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -321,10 +321,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 labelText: 'Password',
                 hintText: _editingId == null ? 'WebUI password' : 'Leave blank to keep saved password',
                 helperText: _editingId == null ? null : 'Saved securely in the macOS Keychain.',
-                prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
+                prefixIcon: const Icon(AppIcons.lockOutline, size: 18),
                 suffixIcon: IconButton(
                   tooltip: _obscure ? 'Show password' : 'Hide password',
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 17),
+                  icon: Icon(_obscure ? AppIcons.visibility : AppIcons.visibilityOff, size: 17),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),
@@ -338,10 +338,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 labelText: 'API key',
                 hintText: _editingId == null ? 'Paste the WebUI API key' : 'Leave blank to keep saved API key',
                 helperText: 'Available in qBittorrent 5.2+ under Preferences → WebUI → API Key. Stored in the Keychain.',
-                prefixIcon: const Icon(Icons.key_rounded, size: 18),
+                prefixIcon: const Icon(AppIcons.key, size: 18),
                 suffixIcon: IconButton(
                   tooltip: _obscure ? 'Show key' : 'Hide key',
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 17),
+                  icon: Icon(_obscure ? AppIcons.visibility : AppIcons.visibilityOff, size: 17),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),
@@ -354,7 +354,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
               child: Row(
                 children: [
-                  Icon(_showAdvanced ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: palette.muted),
+                  Icon(_showAdvanced ? AppIcons.expandLess : AppIcons.expandMore, size: 18, color: palette.muted),
                   const SizedBox(width: 6),
                   Text('TLS & certificate options', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: palette.muted)),
                   if (_allowBadCert || _fingerprint.text.isNotEmpty) ...[const SizedBox(width: 8), const Pill('Custom TLS', color: Color(0xFFF5B65C), dense: true)],
@@ -375,7 +375,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     value: _allowBadCert,
                     onChanged: connecting ? null : (v) => setState(() => _allowBadCert = v),
                     title: const Text('Allow self-signed certificate', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    subtitle: Text('Only for this connection. Required by many local qBittorrent HTTPS setups.', style: TextStyle(fontSize: 11.5, color: palette.muted)),
                   ),
                   const SizedBox(height: 4),
                   TextFormField(
@@ -385,7 +384,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Certificate fingerprint (optional pin)',
                       hintText: 'SHA-256 hex fingerprint',
-                      helperText: 'When set, only this exact certificate is accepted — stronger than allowing any certificate.',
                     ),
                   ),
                 ],
@@ -400,7 +398,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           if (_testMessage != null) ...[
             const SizedBox(height: 10),
             _StatusBanner(
-              icon: _testOk ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+              icon: _testOk ? AppIcons.checkCircle : AppIcons.errorOutline,
               color: _testOk ? palette.success : palette.danger,
               message: _testMessage!,
             ),
@@ -411,7 +409,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               Expanded(
                 child: AppButton(
                   label: 'Test connection',
-                  icon: Icons.wifi_tethering_rounded,
+                  icon: AppIcons.wifiTethering,
                   onPressed: _testing || connecting ? null : _testConnection,
                   busy: _testing,
                   expand: true,
@@ -422,7 +420,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 flex: 2,
                 child: AppButton(
                   label: _editingId == null ? 'Save & connect' : 'Update & connect',
-                  icon: Icons.arrow_forward_rounded,
+                  icon: AppIcons.arrowForward,
                   variant: AppButtonVariant.primary,
                   onPressed: connecting ? null : _saveAndConnect,
                   busy: connecting,
@@ -430,11 +428,6 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Credentials are stored in the macOS Keychain and sent only to the server address above.',
-            style: TextStyle(fontSize: 11.5, color: palette.muted, height: 1.4),
           ),
         ],
       ),
@@ -459,10 +452,6 @@ class _ConnectionPanelHost extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Connect to qBittorrent', style: context.texts.headlineSmall?.copyWith(fontSize: 26)),
-                  const SizedBox(height: 6),
-                  Text('Manage one or many instances from a native desktop client.', style: TextStyle(fontSize: 13.5, color: context.palette.muted)),
-                  const SizedBox(height: 26),
                   child,
                 ],
               ),
@@ -574,7 +563,7 @@ class _SavedProfileCardState extends State<_SavedProfileCard> {
                           Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
                           if (p.allowBadCert || (p.certFingerprint ?? '').isNotEmpty) ...[
                             const SizedBox(width: 6),
-                            Tooltip(message: 'Custom TLS settings', child: Icon(Icons.lock_open_rounded, size: 13, color: palette.warning)),
+                            Tooltip(message: 'Custom TLS settings', child: Icon(AppIcons.lockOpen, size: 13, color: palette.warning)),
                           ],
                         ],
                       ),
@@ -596,8 +585,8 @@ class _SavedProfileCardState extends State<_SavedProfileCard> {
                   onPressed: widget.onConnect,
                 ),
                 const SizedBox(width: 2),
-                AppIconButton(compact: true, icon: Icons.edit_outlined, tooltip: 'Edit connection', onPressed: widget.onEdit),
-                AppIconButton(compact: true, icon: Icons.delete_outline_rounded, tooltip: 'Remove connection', onPressed: widget.onDelete),
+                AppIconButton(compact: true, icon: AppIcons.edit, tooltip: 'Edit connection', onPressed: widget.onEdit),
+                AppIconButton(compact: true, icon: AppIcons.deleteOutline, tooltip: 'Remove connection', onPressed: widget.onDelete),
               ],
             ),
           ),
@@ -688,7 +677,7 @@ class _BrandPanel extends StatelessWidget {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.bolt_rounded, size: 14, color: Color(0xFF6FE7C0)),
+                        Icon(AppIcons.bolt, size: 14, color: Color(0xFF6FE7C0)),
                         SizedBox(width: 5),
                         Text('Native desktop control for qBittorrent', style: TextStyle(color: Color(0xFFC9E8DF), fontSize: 11.5, fontWeight: FontWeight.w600)),
                       ],
@@ -703,28 +692,15 @@ class _BrandPanel extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 430),
                     child: const Text(
-                      'A focused, native client for every qBittorrent instance you run — local or remote. No browser tab required.',
+                      'A focused, native client for every qBittorrent instance you run — local or remote.',
                       style: TextStyle(color: Color(0xFFA9B9CB), fontSize: 14.5, height: 1.55),
                     ),
                   ),
                   const SizedBox(height: 34),
-                  const _Feature(icon: Icons.table_rows_rounded, title: 'Live transfer console', text: 'Filter, sort and act on thousands of torrents with instant feedback.'),
-                  const _Feature(icon: Icons.tune_rounded, title: 'Complete server controls', text: 'Preferences, RSS, search, logs, torrent creation and statistics in one app.'),
-                  const _Feature(icon: Icons.shield_outlined, title: 'Secrets stay in Keychain', text: 'Passwords and API keys never touch plaintext files or logs.'),
-                  const _Feature(icon: Icons.devices_rounded, title: 'qBittorrent 4.6 → 5.3', text: 'Version-aware controls work with the Web API features your server supports.'),
+                  const _Feature(icon: AppIcons.tableRows, title: 'Live transfer console', text: 'Filter, sort and act on thousands of torrents with instant feedback.'),
+                  const _Feature(icon: AppIcons.tune, title: 'Complete server controls', text: 'Preferences, RSS, search, logs, torrent creation and statistics in one app.'),
+                  const _Feature(icon: AppIcons.devices, title: 'qBittorrent 4.6 → 5.3', text: 'Version-aware controls work with the Web API features your server supports.'),
                   const Spacer(),
-                  Row(
-                    children: [
-                      Icon(Icons.lock_outline_rounded, size: 13, color: Colors.white.withValues(alpha: 0.35)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Connects directly to your server over its Web API v2. No cloud service in between.',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.42), fontSize: 11.5, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),

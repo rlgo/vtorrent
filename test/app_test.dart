@@ -16,6 +16,7 @@ import 'package:vtorrent/widgets/data_table.dart';
 import 'package:vtorrent/widgets/logo.dart';
 
 import '../tool/fake_qbt_server.dart';
+import 'package:vtorrent/widgets/app_icons.dart';
 
 /// Pumps one fake-async frame, then gives real socket I/O a short slice of
 /// real time so requests made by the app can complete before the next frame.
@@ -95,7 +96,6 @@ void main() {
     await tester.pumpWidget(ProviderScope(overrides: [bootstrapProvider.overrideWithValue(boot)], child: const VTorrentApp()));
     await _tick(tester);
 
-    expect(find.text('Connect to qBittorrent'), findsOneWidget);
     expect(find.text('Add a connection'), findsOneWidget);
 
     final fields = find.byType(TextFormField);
@@ -178,7 +178,7 @@ void main() {
     // The action icons sit to the left of the rightmost stats group.
     expect(tester.getTopRight(altSpeed).dx, lessThan(tester.getTopLeft(find.byKey(const ValueKey('header-stat-download'))).dx));
     expect(find.descendant(of: altSpeed, matching: find.text('Alt speed')), findsNothing);
-    expect(find.descendant(of: altSpeed, matching: find.byIcon(Icons.speed_rounded)), findsOneWidget);
+    expect(find.descendant(of: altSpeed, matching: find.byIcon(AppIcons.speed)), findsOneWidget);
     Tooltip altTooltip() => tester.widget<Tooltip>(find.ancestor(of: altSpeed, matching: find.byType(Tooltip)));
     String statTooltip(String key) => tester.widget<Tooltip>(
           find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Tooltip)),
@@ -352,7 +352,7 @@ void main() {
     expect(tester.getCenter(footerVersion).dx, closeTo(tester.getCenter(footer).dx, 0.6));
     final footerSynced = find.byKey(const ValueKey('footer-synced'));
     expect(footerSynced, findsOneWidget);
-    expect(find.descendant(of: footerSynced, matching: find.byIcon(Icons.sync_rounded)), findsOneWidget);
+    expect(find.descendant(of: footerSynced, matching: find.byIcon(AppIcons.sync)), findsOneWidget);
     final syncedTooltip = tester.widget<Tooltip>(find.ancestor(of: footerSynced, matching: find.byType(Tooltip)));
     expect(syncedTooltip.message, contains('Synced at'));
     expect(find.descendant(of: footer, matching: find.text('Synced')), findsNothing);
@@ -360,8 +360,8 @@ void main() {
     final footerIp = find.byKey(const ValueKey('footer-external-ip'));
     expect(footerFree, findsOneWidget);
     expect(footerIp, findsOneWidget);
-    expect(find.descendant(of: footerFree, matching: find.byIcon(Icons.storage_rounded)), findsOneWidget);
-    expect(find.descendant(of: footerIp, matching: find.byIcon(Icons.public_rounded)), findsOneWidget);
+    expect(find.descendant(of: footerFree, matching: find.byIcon(AppIcons.storage)), findsOneWidget);
+    expect(find.descendant(of: footerIp, matching: find.byIcon(AppIcons.public)), findsOneWidget);
     expect(find.descendant(of: footerIp, matching: find.text('203.0.113.42')), findsOneWidget);
     expect(tester.getTopRight(footerSynced).dx, lessThan(tester.getTopLeft(footerFree).dx));
     expect(tester.getTopRight(footerFree).dx, lessThan(tester.getTopLeft(footerIp).dx));
@@ -425,8 +425,8 @@ void main() {
     for (final label in ['Name', 'Size', 'Progress', 'Status', 'Down', 'Up', 'Save path']) {
       expect(find.descendant(of: columnMenu, matching: find.text(label)), findsOneWidget, reason: 'column menu $label');
     }
-    expect(find.descendant(of: columnMenu, matching: find.byIcon(Icons.check_box_rounded)), findsWidgets);
-    expect(find.descendant(of: columnMenu, matching: find.byIcon(Icons.check_box_outline_blank_rounded)), findsWidgets);
+    expect(find.descendant(of: columnMenu, matching: find.byIcon(AppIcons.checkBox)), findsWidgets);
+    expect(find.descendant(of: columnMenu, matching: find.byIcon(AppIcons.checkBoxOutlineBlank)), findsWidgets);
     // Toggle a non-optional core column off, then restore it from another header.
     await tester.tap(find.descendant(of: columnMenu, matching: find.text('Size')));
     await _pumpFor(tester, const Duration(milliseconds: 200));
@@ -645,7 +645,7 @@ void main() {
       expect(centerY, closeTo(detailActionsCenterY, 0.01), reason: '$tooltip vertical center');
     }
     // Copy magnet link uses the same link icon as the row context menu entry.
-    expect(find.descendant(of: find.byTooltip('Copy magnet link'), matching: find.byIcon(Icons.link_rounded)), findsOneWidget);
+    expect(find.descendant(of: find.byTooltip('Copy magnet link'), matching: find.byIcon(AppIcons.link)), findsOneWidget);
 
     // The details drawer overlays the table at 50% of the Transfers page width
     // (page = 1440 window − 46 rail). Dragging clamps between 30% and 80%, and
@@ -739,8 +739,8 @@ void main() {
     for (final label in ['Status', 'Tracker', 'Message', 'Tier', 'Seeds', 'Peers', 'Leeches', 'Downloaded']) {
       expect(find.descendant(of: trackerColumnMenu, matching: find.text(label)), findsOneWidget, reason: 'tracker column menu $label');
     }
-    expect(find.descendant(of: trackerColumnMenu, matching: find.byIcon(Icons.check_box_rounded)), findsWidgets);
-    expect(find.descendant(of: trackerColumnMenu, matching: find.byIcon(Icons.check_box_outline_blank_rounded)), findsWidgets);
+    expect(find.descendant(of: trackerColumnMenu, matching: find.byIcon(AppIcons.checkBox)), findsWidgets);
+    expect(find.descendant(of: trackerColumnMenu, matching: find.byIcon(AppIcons.checkBoxOutlineBlank)), findsWidgets);
     // Enable Message manually at the default 50% width, then hide it again.
     await tester.tap(find.descendant(of: trackerColumnMenu, matching: find.text('Message')));
     await _pumpFor(tester, const Duration(milliseconds: 250));
@@ -757,7 +757,7 @@ void main() {
     // Clicking a header sorts the table.
     await tester.tap(find.byKey(const ValueKey('trackers-header-seeds')));
     await tester.pump(const Duration(milliseconds: 150));
-    expect(find.descendant(of: trackersTable, matching: find.byIcon(Icons.arrow_upward_rounded)), findsOneWidget);
+    expect(find.descendant(of: trackersTable, matching: find.byIcon(AppIcons.arrowUpward)), findsOneWidget);
     // DHT/PeX/LSD stay pinned at the top while normal trackers sort.
     expectSpecialsPinned();
     await tester.tap(find.byKey(const ValueKey('trackers-header-tier')));
@@ -861,7 +861,7 @@ void main() {
     for (final label in peerHeaderLabels) {
       expect(find.descendant(of: peerColumnMenu, matching: find.text(label)), findsOneWidget, reason: 'peer column menu $label');
     }
-    expect(find.descendant(of: peerColumnMenu, matching: find.byIcon(Icons.check_box_rounded)), findsWidgets);
+    expect(find.descendant(of: peerColumnMenu, matching: find.byIcon(AppIcons.checkBox)), findsWidgets);
     await tester.tap(find.descendant(of: peerColumnMenu, matching: find.text('Client')));
     await _pumpFor(tester, const Duration(milliseconds: 250));
     expect(peerColumnMenu, findsNothing);
@@ -920,7 +920,7 @@ void main() {
     // Sorting works on the Port column.
     await tester.tap(find.byKey(const ValueKey('peers-header-port')));
     await tester.pump(const Duration(milliseconds: 150));
-    expect(find.descendant(of: peersTable, matching: find.byIcon(Icons.arrow_upward_rounded)), findsOneWidget);
+    expect(find.descendant(of: peersTable, matching: find.byIcon(AppIcons.arrowUpward)), findsOneWidget);
     expect(find.byKey(const ValueKey('peers-header-port')), findsOneWidget);
     // All peer columns are built; the wider table scrolls horizontally.
     expect(find.byKey(const ValueKey('peers-header-files')), findsOneWidget);
@@ -1068,7 +1068,7 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 300));
 
     // Search page: run a search, see results, and send one to qBittorrent.
-    await tester.tap(find.byIcon(Icons.manage_search_rounded).first);
+    await tester.tap(find.byIcon(AppIcons.manageSearch).first);
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byKey(const ValueKey('toolbar-add')), findsNothing);
     expect(find.byKey(const ValueKey('toolbar-filters-toggle')), findsNothing);
@@ -1085,7 +1085,7 @@ void main() {
     expect(find.textContaining('Sent to qBittorrent'), findsOneWidget);
 
     // RSS page: feed tree, articles and auto-download rules.
-    await tester.tap(find.byIcon(Icons.rss_feed_rounded).first);
+    await tester.tap(find.byIcon(AppIcons.rssFeed).first);
     await _pumpUntil(tester, find.text('Linux Releases'));
     await _pumpFor(tester, const Duration(milliseconds: 400));
     expect(find.text('Tech'), findsOneWidget);
@@ -1096,7 +1096,7 @@ void main() {
     expect(find.text('4K Movies'), findsOneWidget);
 
     // Execution log page.
-    await tester.tap(find.byIcon(Icons.receipt_long_outlined).first);
+    await tester.tap(find.byIcon(AppIcons.receiptLong).first);
     await _pumpUntil(tester, find.text('qBittorrent v5.3.1 started'));
     expect(find.textContaining('qBittorrent is trying to listen'), findsOneWidget);
     // Execution log uses the shared AppDataTable with sortable headers.
@@ -1106,10 +1106,10 @@ void main() {
       expect(find.byKey(ValueKey('log-main-header-$id')), findsOneWidget, reason: 'log header $id');
     }
     expect(tester.getSize(find.byKey(const ValueKey('log-main-row-0'))).height, closeTo(32, 0.01));
-    expect(find.descendant(of: logTable, matching: find.byIcon(Icons.arrow_downward_rounded)), findsOneWidget);
+    expect(find.descendant(of: logTable, matching: find.byIcon(AppIcons.arrowDownward)), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('log-main-header-level')));
     await tester.pump(const Duration(milliseconds: 150));
-    expect(find.descendant(of: logTable, matching: find.byIcon(Icons.arrow_upward_rounded)), findsOneWidget);
+    expect(find.descendant(of: logTable, matching: find.byIcon(AppIcons.arrowUpward)), findsOneWidget);
     final logRows = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('log-main-row-'));
     final logTexts = tester.widgetList<Text>(find.descendant(of: logRows, matching: find.byType(Text)));
     expect(logTexts, isNotEmpty);
@@ -1221,32 +1221,31 @@ void main() {
     expect(find.byKey(const ValueKey('rail-app')), findsNothing);
 
     // Tool dialogs from the rail.
-    await tester.tap(find.byIcon(Icons.query_stats_rounded).first);
+    await tester.tap(find.byIcon(AppIcons.queryStats).first);
     await _pumpFor(tester, const Duration(milliseconds: 400));
     expect(find.text('Statistics'), findsOneWidget);
     expect(find.text('Transfer speed'), findsOneWidget);
     await tester.tap(find.text('Close').last);
     await _pumpFor(tester, const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.cookie_outlined).first);
+    await tester.tap(find.byIcon(AppIcons.cookie).first);
     await _pumpFor(tester, const Duration(milliseconds: 600));
     expect(find.text('Download cookies'), findsOneWidget);
     expect(find.text('tracker.example'), findsWidgets);
     await tester.tap(find.text('Close').last);
     await _pumpFor(tester, const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.add_box_outlined).first);
+    await tester.tap(find.byIcon(AppIcons.addBox).first);
     await _pumpFor(tester, const Duration(milliseconds: 600));
     expect(find.text('Torrent Creator'), findsWidgets);
     await tester.tap(find.text('Close').last);
     await _pumpFor(tester, const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.info_outline_rounded).first);
+    await tester.tap(find.byIcon(AppIcons.infoOutline).first);
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(find.text('About vTorrent'), findsOneWidget);
     expect(find.textContaining('qBittorrent'), findsWidgets);
     expect(find.byKey(const ValueKey('about-dialog-logo')), findsOneWidget);
-    expect(find.byKey(const ValueKey('about-logo')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 50));
@@ -1410,7 +1409,7 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 200));
     expect(container.read(settingsProvider).sortField, 'name');
     expect(container.read(settingsProvider).sortAscending, isTrue);
-    expect(find.descendant(of: table, matching: find.byIcon(Icons.arrow_upward_rounded)), findsOneWidget);
+    expect(find.descendant(of: nameHeader, matching: find.byIcon(AppIcons.arrowUpward)), findsOneWidget);
     final activeNameText = tester.widget<Text>(find.descendant(of: nameHeader, matching: find.byType(Text)));
     expect(activeNameText.style?.fontSize, 12.5);
     expect(activeNameText.style?.fontWeight, FontWeight.w600);
@@ -1474,19 +1473,19 @@ void main() {
     // Folder checkbox skips / includes all descendants; a mixed selection shows
     // the indeterminate checkbox on the folder.
     final folderCheck = find.byKey(ValueKey('file-check-$folderPath'));
-    expect(find.descendant(of: folderCheck, matching: find.byIcon(Icons.check_box_rounded)), findsOneWidget);
+    expect(find.descendant(of: folderCheck, matching: find.byIcon(AppIcons.checkBox)), findsOneWidget);
     await tester.tap(folderCheck);
     await _pumpFor(tester, const Duration(milliseconds: 800));
-    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.check_box_outline_blank_rounded)), findsOneWidget);
+    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(AppIcons.checkBoxOutlineBlank)), findsOneWidget);
     expect(find.text('Skip'), findsWidgets);
     await tester.tap(find.byKey(ValueKey('file-check-$folderPath')));
     await _pumpFor(tester, const Duration(milliseconds: 800));
-    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.check_box_rounded)), findsOneWidget);
+    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(AppIcons.checkBox)), findsOneWidget);
     final videoCheck = find.byKey(ValueKey('file-check-$folderPath/Audio/Commentary/Director.Commentary.flac'));
     expect(videoCheck, findsOneWidget);
     await tester.tap(videoCheck);
     await _pumpFor(tester, const Duration(milliseconds: 800));
-    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(Icons.indeterminate_check_box_rounded)), findsOneWidget);
+    expect(find.descendant(of: find.byKey(ValueKey('file-check-$folderPath')), matching: find.byIcon(AppIcons.indeterminateCheckBox)), findsOneWidget);
 
     // File context menu: priority check-items, download, rename.
     await _rightClick(tester, find.text('Director.Commentary.flac'));

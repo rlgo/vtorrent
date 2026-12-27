@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../state/app_providers.dart';
 import '../../widgets/common.dart';
 import 'transfers_actions.dart';
+import '../../widgets/app_icons.dart';
 
 /// Left-aligned transfer action buttons rendered in the main top bar.
 class TransfersHeaderButtons extends ConsumerWidget {
@@ -39,7 +40,7 @@ class TransfersHeaderButtons extends ConsumerWidget {
             AppIconButton(
               key: const ValueKey('toolbar-filters-toggle'),
               compact: true,
-              icon: Icons.view_sidebar_outlined,
+              icon: AppIcons.viewSidebar,
               tooltip: collapsed ? 'Show filters' : 'Hide filters',
               active: !collapsed,
               onPressed: () => _toggleSidebar(ref),
@@ -65,7 +66,7 @@ class TransfersHeaderButtons extends ConsumerWidget {
           AppIconButton(
             key: const ValueKey('toolbar-clear-filters'),
             compact: true,
-            icon: Icons.filter_alt_off_outlined,
+            icon: AppIcons.filterAltOff,
             tooltip: 'Clear filters',
             color: colors.primary,
             onPressed: () => ref.read(transfersUiProvider.notifier).clearFilters(),
@@ -75,7 +76,7 @@ class TransfersHeaderButtons extends ConsumerWidget {
         ToolbarButton(
           key: const ValueKey('toolbar-add'),
           label: 'Add torrent',
-          icon: Icons.add_rounded,
+          icon: AppIcons.add,
           variant: ToolbarButtonVariant.primary,
           onPressed: () => openAddTorrentDialog(context, ref),
         ),
@@ -83,7 +84,7 @@ class TransfersHeaderButtons extends ConsumerWidget {
         ToolbarButton(
           key: const ValueKey('toolbar-start'),
           label: 'Start',
-          icon: Icons.play_arrow_rounded,
+          icon: AppIcons.playArrow,
           onPressed: hasSelection && anyStopped ? () => handleTransferAction(context, ref, 'start', selected.toList()) : null,
           tooltip: 'Start selected torrents',
         ),
@@ -91,7 +92,7 @@ class TransfersHeaderButtons extends ConsumerWidget {
         ToolbarButton(
           key: const ValueKey('toolbar-stop'),
           label: 'Stop',
-          icon: Icons.stop_rounded,
+          icon: AppIcons.stop,
           onPressed: hasSelection && anyRunning ? () => handleTransferAction(context, ref, 'stop', selected.toList()) : null,
           tooltip: 'Stop selected torrents',
         ),
@@ -99,7 +100,7 @@ class TransfersHeaderButtons extends ConsumerWidget {
         ToolbarButton(
           key: const ValueKey('toolbar-remove'),
           label: 'Remove',
-          icon: Icons.delete_outline_rounded,
+          icon: AppIcons.deleteOutline,
           onPressed: hasSelection ? () => handleTransferAction(context, ref, 'delete', selected.toList()) : null,
           tooltip: 'Remove selected torrents',
         ),
@@ -179,7 +180,7 @@ class _TransfersHeaderSearchState extends ConsumerState<TransfersHeaderSearch> {
         },
         style: const TextStyle(fontSize: 12.5),
         decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.search_rounded, size: 16),
+          prefixIcon: const Icon(AppIcons.search, size: 16),
           prefixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 28),
           suffixIconConstraints: const BoxConstraints(maxWidth: 28, maxHeight: 26),
           hint: _SearchHint(
@@ -211,7 +212,7 @@ class _TransfersHeaderSearchState extends ConsumerState<TransfersHeaderSearch> {
                           splashColor: AppOverlays.pressed(context),
                           highlightColor: AppOverlays.pressed(context),
                           focusColor: AppOverlays.focus(context),
-                          child: Icon(Icons.close_rounded, size: 14, color: palette.muted),
+                          child: Icon(AppIcons.close, size: 14, color: palette.muted),
                         ),
                       ),
                     ),
